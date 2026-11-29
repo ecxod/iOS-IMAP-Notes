@@ -41,13 +41,13 @@ jobs:
         run: |
           standard="dist/thunderbird-ios-imap-notes-${{ steps.version.outputs.version }}.xpi"
           unzip -t "$standard"
-          test "$(unzip -p "$standard" manifest.json | jq 'has("experiment_apis")')" = false
+          test "$(unzip -p "$standard" manifest.json | jq 'has("experiment_apis")')" = true
           test "$(unzip -p "$standard" manifest.json | jq '.browser_specific_settings.gecko | has("update_url")')" = false
           ! unzip -Z1 "$standard" | grep -Eq '^images/(check\.png|spinner\.gif)$'
           expected_hash=$(jq -r '.addons["iOSNotes@siliconvenice.net"].updates[-1].update_hash' updates/header-controls.json)
           actual_hash="sha256:$(sha256sum "$standard" | cut -d ' ' -f 1)"
           test "$expected_hash" = "$actual_hash"
-          ! unzip -Z1 "$standard" | grep -q '^experiments/'
+          unzip -Z1 "$standard" | grep -q '^experiments/notesHeader/implementation.js$'
           ! unzip -Z1 "$standard" | grep -q '^scripts/header-controls.mjs$'
 
       - name: Upload XPI artifact

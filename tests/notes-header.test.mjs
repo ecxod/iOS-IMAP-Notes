@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import vm from "node:vm";
+
+function createDocument() {
+  const elements = new Map();
+  const classes = new Set();
+  function element(id) {
+    const attributes = new Map();
+    const item = {
+      id,
+      setAttribute: (name, value) => attributes.set(name, value),
+      getAttribute: name => attributes.get(name) ?? null,
+      hasAttribute: name => attributes.has(name),
+      removeAttribute: name => attributes.delete(name),
+      remove: () => elements.delete(item.id),
+    };
+    elements.set(id, item);
+    return item;
+  }
+  return {
+    element,
+    getElementById: id => elements.get(id) || null,
+    createElement: () => element(""),
+    head: { append: item => elements.set(item.id, item) },
+    documentElement: { classList: { add: value => classes.add(value), remove: value => classes.delete(value), contains: value => classes.has(value) } },
+  };
+}
+
+test("notes disable header actions and restore exact prior states for mail and shutdown", async () => {
+  const source = await readFile(new URL("../experiments/notesHeader/implementation.js", import.meta.url), "utf8");
+  let invalidated = false;
+  const context = vm.createContext({
+    ExtensionCommon: { ExtensionAPI: class {} },
+    Ci: { nsIDOMWindow: class {} },
+    Services: { obs: { notifyObservers: () => { invalidated = true; } } },
+  });
+  vm.runInContext(source, context);
+  const experiment = new context.notesHeader();
+  const document = createDocument();
+  const reply = document.element("hdrReplyToSenderButton");
+  const star = document.element("starMessageButton");
+  reply.setAttribute("tabindex", "2");
+  star.setAttribute("aria-disabled", "false");
+  const nativeTab = { mode: { name: "mail3PaneTab" }, chromeBrowser: { contentWindow: { messageBrowser: { contentWindow: { document } } } } };
+  let closer;
+  const api = experiment.getAPI({ extension: { tabManager: { get: () => ({ nativeTab }) } }, callOnClose: value => { closer = value; } }).notesHeader;
+
+  assert.equal(api.setNoteMode(1, true), true);
+  assert.equal(reply.getAttribute("aria-disabled"), "true");
+  assert.equal(reply.getAttribute("inert"), "");
+  assert.equal(reply.getAttribute("tabindex"), "-1");
+  assert.equal(document.documentElement.classList.contains("ios-imap-notes-header-mode"), true);
+  api.setNoteMode(1, true);
+  api.setNoteMode(1, false);
+  assert.equal(reply.getAttribute("tabindex"), "2");
+  assert.equal(reply.hasAttribute("inert"), false);
+  assert.equal(star.getAttribute("aria-disabled"), "false");
+  assert.equal(document.getElementById("ios-imap-notes-header-style"), null);
+  api.setNoteMode(1, true);
+  closer.close();
+  assert.equal(reply.hasAttribute("inert"), false);
+  api.setNoteMode(1, true);
+  experiment.onShutdown(false);
+  assert.equal(reply.hasAttribute("inert"), false);
+  assert.equal(invalidated, true);
+});

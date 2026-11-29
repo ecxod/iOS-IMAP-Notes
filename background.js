@@ -185,6 +185,11 @@ async function showInlineImages(tabId, messageId) {
 }
 
 async function updateAction(tabId, appleNote, mode = "view", editable = true) {
+  try {
+    await browser.notesHeader.setNoteMode(tabId, appleNote);
+  } catch (error) {
+    console.error("Could not update the Apple Notes message header", error);
+  }
   if (!appleNote) {
     editingTabs.delete(tabId);
     await browser.messageDisplayAction.disable(tabId);

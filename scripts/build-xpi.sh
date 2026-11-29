@@ -20,6 +20,7 @@ cp \
   "$stage_dir/"
 cp -R \
   _locales \
+  experiments \
   images \
   message-display \
   options \

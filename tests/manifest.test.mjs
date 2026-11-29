@@ -10,23 +10,23 @@ const headerControlsUpdatesUrl = new URL(
   import.meta.url,
 );
 
-test("the default manifest is the ATN edition without an Experiment", async () => {
+test("the standard manifest includes the header controls experiment", async () => {
   const manifest = JSON.parse(await readFile(manifestUrl, "utf8"));
   const packageJson = JSON.parse(await readFile(packageUrl, "utf8"));
   const gecko = manifest.browser_specific_settings?.gecko;
 
   assert.equal(manifest.version, packageJson.version);
-  assert.equal(manifest.experiment_apis, undefined);
+  assert.equal(manifest.experiment_apis.notesHeader.schema, "experiments/notesHeader/schema.json");
   assert.equal(manifest.theme_experiment, undefined);
-  assert.equal(gecko?.strict_max_version, undefined);
+  assert.equal(gecko?.strict_max_version, "154.*");
   assert.equal(gecko?.update_url, undefined);
   assert.equal(manifest.browser_action.default_label, "__MSG_refreshNotes__");
   assert.deepEqual(manifest.browser_action.allowed_spaces, ["mail"]);
 });
 
-test("the runtime has no notesHeader API dependency", async () => {
+test("the runtime toggles the notes header experiment", async () => {
   const background = await readFile(backgroundUrl, "utf8");
-  assert.doesNotMatch(background, /browser\.notesHeader/);
+  assert.match(background, /browser\.notesHeader\.setNoteMode\(tabId, appleNote\)/);
 });
 
 test("legacy Header Controls updates migrate to the standard XPI", async () => {

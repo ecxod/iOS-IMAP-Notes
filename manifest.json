@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "__MSG_extName__",
   "description": "__MSG_extDescription__",
-  "version": "1.4.19",
+  "version": "1.4.20",
   "author": "Christian Eichert",
   "developer": {
     "name": "Christian Eichert, John Bieling"
@@ -11,7 +11,18 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "iOSNotes@siliconvenice.net",
-      "strict_min_version": "128.0"
+      "strict_min_version": "128.0",
+      "strict_max_version": "154.*"
+    }
+  },
+  "experiment_apis": {
+    "notesHeader": {
+      "schema": "experiments/notesHeader/schema.json",
+      "parent": {
+        "scopes": ["addon_parent"],
+        "script": "experiments/notesHeader/implementation.js",
+        "paths": [["notesHeader"]]
+      }
     }
   },
   "options_ui": {
