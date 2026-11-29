@@ -28,6 +28,7 @@
       const applied = document.execCommand(command, false, value);
       const selection = window.getSelection();
       if (selection.rangeCount && state.surface.contains(selection.anchorNode)) state.selection = selection.getRangeAt(0).cloneRange();
+      state.syncFormatting(selection, state.surface);
       if (!applied) state.error.textContent = getMessage("formatUnavailable", "This formatting action is unavailable here.");
       else state.error.textContent = "";
       return applied;
@@ -552,7 +553,7 @@
     const imageButtons = [rotate, resize, stretch];
     imageButtons.forEach(button => { button.disabled = true; });
 
-    const { toolbar: formatToolbar, controls: formatControls } = globalThis.iosNotesFormatToolbar.create(document, getMessage, runFormatting, {
+    const { toolbar: formatToolbar, controls: formatControls, sync: syncFormatting } = globalThis.iosNotesFormatToolbar.create(document, getMessage, runFormatting, {
       markdown: () => {
         if (!editorState || !editorState.sourcePanel.hidden) return;
         editorState.markdownPanel.hidden = false;
@@ -668,6 +669,7 @@
       imageButtons,
       addImage,
       formatControls,
+      syncFormatting,
       linkPanel,
       linkInput,
       tablePanel,
@@ -763,6 +765,7 @@
     const selection = window.getSelection();
     if (selection.rangeCount && editorState.surface.contains(selection.anchorNode)) {
       editorState.selection = selection.getRangeAt(0).cloneRange();
+      editorState.syncFormatting(selection, editorState.surface);
     }
   });
 

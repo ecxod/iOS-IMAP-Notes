@@ -129,6 +129,10 @@ editable content commands, so the appearance and exact behavior can differ
 from the desktop application's SunEditor toolbar. In HTML source mode images
 are represented as Apple attachment objects rather than embedded data URLs;
 unsupported HTML and unknown image references are rejected before applying.
+The paragraph, font size and alignment selectors reflect the current selection
+when Thunderbird can determine the formatting; selections spanning different
+blocks show no single value. **Expand editor** requests fullscreen or fills
+the message pane when fullscreen is unavailable; Escape restores the view.
 
 Thunderbird 128 and newer resolves those Content-IDs through its attachment API
 and displays supported image parts in the note body as well as in Thunderbird's
@@ -220,7 +224,7 @@ release must include the generated `.exe`, `.exe.blockmap` and `latest.yml` file
 
 ## Compatibility
 
-Version 1.4.27 targets Thunderbird 128 through 154. The upper limit reflects
+Version 1.4.28 targets Thunderbird 128 through 154. The upper limit reflects
 the versions supported by the previous header experiment; newer major versions
 need verification. Older releases remain available for Thunderbird 115 and
 earlier extension behavior.

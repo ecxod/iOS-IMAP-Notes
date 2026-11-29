@@ -137,6 +137,79 @@ test("single-symbol toolbar buttons are square without constraining text control
   dom.window.close();
 });
 
+test("format selectors follow the selection and do not claim a mixed block has one format", async () => {
+  const { dom, window, document, surface } = await openEditor();
+  const heading = document.createElement("h1");
+  const paragraph = document.createElement("p");
+  heading.textContent = "Heading";
+  paragraph.textContent = "Paragraph";
+  surface.append(heading, paragraph);
+  surface.tabIndex = 0;
+  let block = "h1";
+  let size = "5";
+  let alignment = "justifyCenter";
+  document.queryCommandValue = command => command === "formatBlock" ? block : command === "fontSize" ? size : "";
+  document.queryCommandState = command => command === alignment;
+  const blockSelect = document.getElementById("ios-notes-format-block");
+  const sizeSelect = document.getElementById("ios-notes-format-font-size");
+  const alignSelect = document.getElementById("ios-notes-format-alignment");
+  function select(start, end = start) {
+    const range = document.createRange();
+    range.setStart(start, 0);
+    range.setEnd(end, end.length);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+    document.dispatchEvent(new window.Event("selectionchange"));
+  }
+  surface.focus();
+  select(heading.firstChild);
+  assert.equal(blockSelect.value, "h1");
+  assert.equal(sizeSelect.value, "5");
+  assert.equal(alignSelect.value, "justifyCenter");
+  const wholeHeading = document.createRange();
+  wholeHeading.selectNode(heading);
+  window.getSelection().removeAllRanges();
+  window.getSelection().addRange(wholeHeading);
+  document.dispatchEvent(new window.Event("selectionchange"));
+  assert.equal(blockSelect.value, "h1");
+  block = "";
+  select(heading.firstChild);
+  assert.equal(blockSelect.value, "h1");
+  block = "p"; size = "3"; alignment = "justifyRight";
+  select(paragraph.firstChild);
+  assert.equal(blockSelect.value, "p");
+  assert.equal(sizeSelect.value, "3");
+  assert.equal(alignSelect.value, "justifyRight");
+  select(heading.firstChild, paragraph.firstChild);
+  assert.equal(blockSelect.value, "");
+  assert.equal(blockSelect.selectedOptions[0].textContent, "Paragraph format");
+  assert.equal(sizeSelect.value, "");
+  assert.equal(alignSelect.value, "");
+  dom.window.close();
+});
+
+test("changing a format select keeps the selection and reflects the applied format", async () => {
+  const { dom, window, document, surface, commands } = await openEditor();
+  const text = surface.querySelector("div").firstChild;
+  const range = document.createRange();
+  range.setStart(text, 0);
+  range.setEnd(text, 5);
+  window.getSelection().removeAllRanges();
+  window.getSelection().addRange(range);
+  document.dispatchEvent(new window.Event("selectionchange"));
+  surface.tabIndex = 0;
+  document.queryCommandValue = command => command === "formatBlock" ? "h2" : "";
+  document.queryCommandState = () => false;
+  const blockSelect = document.getElementById("ios-notes-format-block");
+  blockSelect.value = "h2";
+  blockSelect.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(commands.at(-1).command, "formatBlock");
+  assert.equal(commands.at(-1).value, "h2");
+  assert.equal(blockSelect.value, "h2");
+  assert.equal(window.getSelection().toString(), "Title");
+  dom.window.close();
+});
+
 test("MD is in the single toolbar and header save still saves formatted content", async () => {
   const { dom, document, surface, messages, listener } = await openEditor();
   const toolbar = document.getElementById("ios-notes-format-toolbar");
