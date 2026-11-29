@@ -47,6 +47,74 @@ body.ios-imap-notes-editing {
   font: inherit;
 }
 
+#ios-notes-format-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+  align-items: center;
+  padding: .4rem .65rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  background: Canvas;
+  color: CanvasText;
+  font: menu;
+}
+
+.ios-notes-format-group {
+  display: inline-flex;
+  align-items: center;
+  gap: .15rem;
+  padding: .2rem;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: .35rem;
+}
+
+.ios-notes-format-group button, .ios-notes-format-group select {
+  min-height: 2rem;
+  font: inherit;
+}
+
+#ios-notes-format-bold { font-weight: bold; }
+#ios-notes-format-italic { font-style: italic; }
+#ios-notes-format-underline { text-decoration: underline; }
+
+.ios-notes-format-color {
+  display: inline-flex;
+  align-items: center;
+  gap: .15rem;
+  font-weight: bold;
+}
+
+.ios-notes-format-color input {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+}
+
+.ios-notes-editor-panel:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  padding: .75rem;
+  background: Canvas;
+  color: CanvasText;
+  font: menu;
+}
+
+#ios-notes-link-url { flex: 1; min-width: 12rem; }
+#ios-notes-table-rows, #ios-notes-table-columns { width: 4rem; }
+#ios-notes-source-input { flex: 1 0 100%; min-height: 12rem; font: 1em monospace; }
+
+#ios-imap-notes-editor-shell.ios-notes-expanded,
+#ios-imap-notes-editor-shell:fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  overflow: auto;
+  background: Canvas;
+  color: CanvasText;
+}
+
 #ios-notes-image-width, #ios-notes-image-height, #ios-notes-image-scale {
   width: 6em;
   font: inherit;

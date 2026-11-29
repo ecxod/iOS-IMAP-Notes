@@ -15,6 +15,9 @@ async function openEditor() {
       onMessage: { addListener: value => { listener = value; } },
     },
   };
+  const commands = [];
+  window.document.execCommand = (command, _ui, value) => { commands.push({ command, value }); return true; };
+  window.eval(await readFile(new URL("../message-display/format-toolbar.js", import.meta.url), "utf8"));
   window.eval(await readFile(new URL("../message-display/editor.js", import.meta.url), "utf8"));
   const ids = ["first@mobilenotes.apple.com", "second@mobilenotes.apple.com"];
   const bodyHtml = `<div>Title${ids.map(id => `<object type="application/x-apple-msg-attachment" data="cid:${id}"></object>`).join("")}</div>`;
@@ -27,7 +30,7 @@ async function openEditor() {
   const document = window.document;
   const surface = document.getElementById("ios-imap-notes-editor-surface");
   Object.defineProperty(surface, "innerText", { get: () => surface.textContent });
-  return { dom, window, document, surface, messages, ids };
+  return { dom, window, document, surface, messages, ids, commands };
 }
 
 test("selected images open tools and Delete removes only the selected attachment", async () => {
@@ -62,6 +65,54 @@ test("selected images open tools and Delete removes only the selected attachment
   const saved = messages.find(message => message.command === "notes:save");
   assert.ok(saved);
   assert.doesNotMatch(saved.bodyHtml, new RegExp(ids[0]));
+  assert.ok(saved.bodyHtml.includes(`cid:${ids[1]}`));
+  dom.window.close();
+});
+
+test("grouped formatting toolbar applies commands and source view preserves image references", async () => {
+  const { dom, window, document, surface, messages, ids, commands } = await openEditor();
+  const toolbar = document.getElementById("ios-notes-format-toolbar");
+  assert.ok(toolbar.querySelectorAll(".ios-notes-format-group").length >= 7);
+  const range = document.createRange();
+  const text = surface.querySelector("div").firstChild;
+  range.setStart(text, 0);
+  range.setEnd(text, 5);
+  window.getSelection().removeAllRanges();
+  window.getSelection().addRange(range);
+  document.dispatchEvent(new window.Event("selectionchange"));
+  document.getElementById("ios-notes-format-bold").click();
+  assert.equal(commands.at(-1).command, "bold");
+  assert.equal(window.getSelection().toString(), "Title");
+  document.getElementById("ios-notes-format-table").click();
+  document.getElementById("ios-notes-table-rows").value = "3";
+  document.getElementById("ios-notes-table-columns").value = "2";
+  document.getElementById("ios-notes-table-submit").click();
+  assert.equal(commands.at(-1).command, "insertHTML");
+  assert.equal((commands.at(-1).value.match(/<tr>/g) || []).length, 3);
+  document.getElementById("ios-notes-format-source").click();
+  const source = document.getElementById("ios-notes-source-input");
+  assert.equal(document.getElementById("ios-notes-format-bold").disabled, true);
+  assert.ok(source.value.includes(`cid:${ids[0]}`));
+  assert.doesNotMatch(source.value, /data:image/);
+  const original = source.value;
+  source.value = '<script>alert(1)</script>' + original;
+  document.getElementById("ios-notes-source-apply").click();
+  assert.equal(document.getElementById("ios-notes-source-panel").hidden, false);
+  assert.equal(surface.querySelectorAll("img").length, 2);
+  source.value = original + original;
+  document.getElementById("ios-notes-source-apply").click();
+  assert.equal(document.getElementById("ios-notes-source-panel").hidden, false);
+  assert.equal(surface.querySelectorAll("img").length, 2);
+  source.value = original.replace("Title", "Updated");
+  document.getElementById("ios-notes-source-apply").click();
+  assert.equal(document.getElementById("ios-notes-source-panel").hidden, true);
+  assert.equal(document.getElementById("ios-notes-format-bold").disabled, false);
+  assert.equal(surface.querySelectorAll("img").length, 2);
+  assert.match(surface.textContent, /Updated/);
+  document.querySelector("#ios-imap-notes-editor-status button:last-child").click();
+  await new Promise(resolve => setImmediate(resolve));
+  const saved = messages.find(message => message.command === "notes:save");
+  assert.ok(saved.bodyHtml.includes(`cid:${ids[0]}`));
   assert.ok(saved.bodyHtml.includes(`cid:${ids[1]}`));
   dom.window.close();
 });

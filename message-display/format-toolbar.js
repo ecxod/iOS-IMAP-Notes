@@ -1,0 +1,108 @@
+(function (root) {
+  "use strict";
+
+  function create(document, text, run, actions) {
+    const toolbar = document.createElement("div");
+    toolbar.id = "ios-notes-format-toolbar";
+    toolbar.setAttribute("role", "toolbar");
+    toolbar.setAttribute("aria-label", text("formatToolbar", "Text formatting"));
+    toolbar.contentEditable = "false";
+    const controls = [];
+    function group() {
+      const element = document.createElement("span");
+      element.className = "ios-notes-format-group";
+      toolbar.append(element);
+      return element;
+    }
+    function button(parent, id, label, glyph, fn) {
+      const element = document.createElement("button");
+      element.type = "button";
+      element.id = `ios-notes-format-${id}`;
+      element.textContent = glyph;
+      element.title = label;
+      element.setAttribute("aria-label", label);
+      element.addEventListener("mousedown", event => event.preventDefault());
+      element.addEventListener("click", fn);
+      parent.append(element);
+      controls.push(element);
+      return element;
+    }
+    function select(parent, id, label, options, command) {
+      const element = document.createElement("select");
+      element.id = `ios-notes-format-${id}`;
+      element.title = label;
+      element.setAttribute("aria-label", label);
+      for (const [value, name] of options) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = name;
+        element.append(option);
+      }
+      element.addEventListener("change", () => { if (element.value) command ? run(command, element.value) : run(element.value); element.selectedIndex = 0; });
+      parent.append(element);
+      controls.push(element);
+    }
+    function command(parent, id, label, glyph, commandName = id) {
+      button(parent, id, label, glyph, () => run(commandName));
+    }
+
+    let g = group();
+    command(g, "undo", text("formatUndo", "Undo"), "↶");
+    command(g, "redo", text("formatRedo", "Redo"), "↷");
+    g = group();
+    select(g, "block", text("formatBlock", "Paragraph format"), [
+      ["", text("formatParagraph", "Paragraph")], ["p", text("formatParagraph", "Paragraph")],
+      ["h1", text("formatHeading1", "Heading 1")], ["h2", text("formatHeading2", "Heading 2")],
+      ["h3", text("formatHeading3", "Heading 3")], ["blockquote", text("formatQuote", "Quote")],
+      ["pre", text("formatCodeBlock", "Code block")],
+    ], "formatBlock");
+    select(g, "font-size", text("formatFontSize", "Font size"), [
+      ["", text("formatFontSize", "Font size")], ...[1, 2, 3, 4, 5, 6, 7].map(size => [String(size), String(size)]),
+    ], "fontSize");
+    g = group();
+    command(g, "bold", text("formatBold", "Bold"), "B");
+    command(g, "underline", text("formatUnderline", "Underline"), "U");
+    command(g, "italic", text("formatItalic", "Italic"), "I");
+    command(g, "strikeThrough", text("formatStrike", "Strikethrough"), "S̶");
+    g = group();
+    for (const [id, label, commandName] of [
+      ["text-color", text("formatTextColor", "Text color"), "foreColor"],
+      ["highlight-color", text("formatHighlight", "Highlight color"), "hiliteColor"],
+    ]) {
+      const wrapper = document.createElement("label");
+      wrapper.className = "ios-notes-format-color";
+      wrapper.title = label;
+      wrapper.textContent = id === "text-color" ? "A" : "▧";
+      const input = document.createElement("input");
+      input.type = "color";
+      input.id = `ios-notes-format-${id}`;
+      input.value = id === "text-color" ? "#000000" : "#ffff00";
+      input.setAttribute("aria-label", label);
+      input.addEventListener("change", () => run(commandName, input.value));
+      wrapper.append(input);
+      g.append(wrapper);
+      controls.push(input);
+    }
+    g = group();
+    select(g, "alignment", text("formatAlignment", "Alignment"), [
+      ["", text("formatAlignment", "Alignment")], ["justifyLeft", text("formatAlignLeft", "Left")],
+      ["justifyCenter", text("formatAlignCenter", "Center")], ["justifyRight", text("formatAlignRight", "Right")],
+      ["justifyFull", text("formatAlignJustify", "Justify")],
+    ], null);
+    command(g, "insertUnorderedList", text("formatBullets", "Bulleted list"), "• ≡");
+    command(g, "insertOrderedList", text("formatNumbered", "Numbered list"), "1. ≡");
+    command(g, "outdent", text("formatOutdent", "Decrease indent"), "⇤");
+    command(g, "indent", text("formatIndent", "Increase indent"), "⇥");
+    g = group();
+    button(g, "link", text("formatLink", "Insert link"), "🔗", actions.link);
+    button(g, "image", text("imageAdd", "Insert image"), "▧", actions.image);
+    button(g, "table", text("formatTable", "Insert table"), "▦", actions.table);
+    command(g, "insertHorizontalRule", text("formatDivider", "Insert divider"), "―");
+    g = group();
+    command(g, "removeFormat", text("formatClear", "Remove formatting"), "Tx");
+    button(g, "source", text("formatSource", "HTML source"), "</>", actions.source);
+    button(g, "fullscreen", text("formatFullscreen", "Expand editor"), "⛶", actions.fullscreen);
+    return { toolbar, controls };
+  }
+  root.iosNotesFormatToolbar = { create };
+})(globalThis);

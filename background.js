@@ -758,16 +758,16 @@ browser.menus.onClicked.addListener(async (info, tab) => {
 async function init() {
   await browser.messageDisplayAction.disable();
 
+  const registeredScripts = await browser.scripting.messageDisplay.getRegisteredScripts({ ids: [DISPLAY_SCRIPT_ID] });
+  if (registeredScripts.length) {
+    await browser.scripting.messageDisplay.unregisterScripts({ ids: [DISPLAY_SCRIPT_ID] });
+  }
   await browser.scripting.messageDisplay.registerScripts([{
     id: DISPLAY_SCRIPT_ID,
     css: ["/message-display/editor.css"],
-    js: ["/message-display/vendor/marked.umd.js", "/message-display/markdown.js", "/message-display/image-scale.js", "/message-display/editor.js"],
+    js: ["/message-display/vendor/marked.umd.js", "/message-display/markdown.js", "/message-display/image-scale.js", "/message-display/format-toolbar.js", "/message-display/editor.js"],
     runAt: "document_idle",
-  }]).catch(error => {
-    if (!errorMessage(error).includes("already exists")) {
-      throw error;
-    }
-  });
+  }]);
 
   browser.menus.create({
     id: EDIT_MENU_ID,

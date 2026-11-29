@@ -122,6 +122,14 @@ whole note. Raw HTML is escaped and Markdown images are shown as text; use the
 image insertion tool for attachments. The bundled Marked parser and its source
 map are distributed under the MIT license in `message-display/vendor/`.
 
+The grouped formatting toolbar provides text formatting, paragraph styles,
+colors, lists, alignment, indentation, links, images, tables, horizontal
+rules, HTML source and an expanded editor view. It uses Thunderbird's native
+editable content commands, so the appearance and exact behavior can differ
+from the desktop application's SunEditor toolbar. In HTML source mode images
+are represented as Apple attachment objects rather than embedded data URLs;
+unsupported HTML and unknown image references are rejected before applying.
+
 Thunderbird 128 and newer resolves those Content-IDs through its attachment API
 and displays supported image parts in the note body as well as in Thunderbird's
 normal attachment list. The original MIME message is not modified.
@@ -212,7 +220,7 @@ release must include the generated `.exe`, `.exe.blockmap` and `latest.yml` file
 
 ## Compatibility
 
-Version 1.4.24 targets Thunderbird 128 through 154. The upper limit reflects
+Version 1.4.25 targets Thunderbird 128 through 154. The upper limit reflects
 the versions supported by the previous header experiment; newer major versions
 need verification. Older releases remain available for Thunderbird 115 and
 earlier extension behavior.
