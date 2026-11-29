@@ -11,11 +11,6 @@ import {
 } from "./scripts/apple-note.mjs";
 import { createRawAppleNoteMessage } from "./scripts/rfc822.mjs";
 import { applyImageEdits } from "./scripts/note-image-edits.mjs";
-import {
-  addNewNoteHeaderListener,
-  refreshNoteFolder,
-  setNoteHeaderMode,
-} from "./scripts/header-controls.mjs";
 import { refreshDisplayedFolder } from "./scripts/folder-refresh.mjs";
 
 const EDIT_MENU_ID = "iosNotesEdit";
@@ -190,16 +185,6 @@ async function showInlineImages(tabId, messageId) {
 }
 
 async function updateAction(tabId, appleNote, mode = "view", editable = true) {
-  try {
-    await setNoteHeaderMode(
-      tabId,
-      appleNote,
-      text("newNote", "New note"),
-    );
-  } catch (error) {
-    console.error("Could not update the Apple Notes message header", error);
-  }
-
   if (!appleNote) {
     editingTabs.delete(tabId);
     await browser.messageDisplayAction.disable(tabId);
@@ -672,8 +657,7 @@ browser.browserAction.onClicked.addListener(async tab => {
         "Save or cancel the current edit before refreshing the folder.",
       ));
     }
-    const refreshed = await refreshNoteFolder(tab.id)
-      || await refreshDisplayedFolder(browser, tab.id);
+    const refreshed = await refreshDisplayedFolder(browser, tab.id);
     if (!refreshed) {
       throw new Error(text(
         "folderRefreshUnavailable",
@@ -684,14 +668,6 @@ browser.browserAction.onClicked.addListener(async tab => {
     setTimeout(() => {
       browser.browserAction.setBadgeText({ tabId: tab.id, text: "" }).catch(() => {});
     }, 1500);
-  } catch (error) {
-    await showError(error);
-  }
-});
-
-addNewNoteHeaderListener(async tabId => {
-  try {
-    await createNote({}, await browser.tabs.get(tabId));
   } catch (error) {
     await showError(error);
   }

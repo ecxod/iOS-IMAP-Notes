@@ -47,6 +47,11 @@ body.ios-imap-notes-editing {
   font: inherit;
 }
 
+#ios-notes-image-width, #ios-notes-image-height {
+  width: 7em;
+  font: inherit;
+}
+
 #ios-imap-notes-editor-surface {
   flex: 1;
   min-height: 12rem;

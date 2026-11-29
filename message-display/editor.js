@@ -35,6 +35,8 @@
     editorState.saveButton.disabled = isBusy;
     editorState.cancelButton.disabled = isBusy;
     editorState.addImage.disabled = isBusy;
+    editorState.imageWidth.disabled = isBusy || !editorState.selectedImage?.isConnected;
+    editorState.imageHeight.disabled = isBusy || !editorState.selectedImage?.isConnected;
     for (const button of editorState.imageButtons) button.disabled = isBusy || !editorState.selectedImage?.isConnected;
     editorState.statusLabel.textContent = isBusy
       ? getMessage("savingNote", "Saving note…")
@@ -59,7 +61,7 @@
   }
 
   async function save() {
-    if (!editorState || editorState.shell.dataset.busy === "true") {
+    if (!editorState || editorState.shell.dataset.busy === "true" || editorState.imageOperation) {
       return;
     }
 
@@ -98,6 +100,17 @@
     editorState.selectedImage = image;
     image?.classList.add("ios-notes-image-selected");
     for (const button of editorState.imageButtons) button.disabled = !image;
+    const state = editorState;
+    state.imageWidth.disabled = !image;
+    state.imageHeight.disabled = !image;
+    state.imageWidth.value = image?.naturalWidth || "";
+    state.imageHeight.value = image?.naturalHeight || "";
+    if (image && !image.complete) image.addEventListener("load", () => {
+      if (editorState === state && state.selectedImage === image) {
+        state.imageWidth.value = image.naturalWidth;
+        state.imageHeight.value = image.naturalHeight;
+      }
+    }, { once: true });
   }
 
   function readImage(file) {
@@ -165,29 +178,40 @@
     input.click();
   }
 
-  async function rotateImage(direction) {
+  async function transformImage(rotate) {
     const state = editorState;
     const image = state?.selectedImage;
-    if (!image) return;
+    if (!image || state.imageOperation) return;
+    state.imageOperation = true;
     try {
-      if (image.src.startsWith("data:image/gif")) throw new Error(getMessage("imageGifRotate", "GIF images cannot be rotated without losing animation. Replace it with a PNG or JPEG first."));
+      if (image.src.startsWith("data:image/gif")) throw new Error(getMessage("imageGifTransform", "GIF images cannot be changed without losing animation. Replace the image first."));
       await image.decode();
-      if (editorState !== state || !image.isConnected) return;
+      if (editorState !== state || state.selectedImage !== image || !image.isConnected) return;
       if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth * image.naturalHeight > 40000000) throw new Error(getMessage("imageTooLarge", "The image dimensions are too large."));
       const canvas = document.createElement("canvas");
-      canvas.width = image.naturalHeight;
-      canvas.height = image.naturalWidth;
+      const width = rotate ? image.naturalHeight : Number(state.imageWidth.value);
+      const height = rotate ? image.naturalWidth : Number(state.imageHeight.value);
+      if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 8192 || height > 8192 || width * height > 40000000) throw new Error(getMessage("imageDimensionsInvalid", "Choose dimensions from 1 to 8192 pixels, up to 40 megapixels."));
+      canvas.width = width;
+      canvas.height = height;
       const context = canvas.getContext("2d");
-      context.translate(canvas.width / 2, canvas.height / 2);
-      context.rotate(direction * Math.PI / 2);
-      context.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
+      if (rotate) {
+        context.translate(width / 2, height / 2);
+        context.rotate(Math.PI / 2);
+        context.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
+      } else {
+        context.drawImage(image, 0, 0, width, height);
+      }
       const dataUrl = canvas.toDataURL("image/png");
       if (dataUrl.length > Math.ceil(6 * 1024 * 1024 / 3) * 4 + 32) throw new Error(getMessage("imageTooLarge", "The image is too large."));
       image.src = dataUrl;
+      state.imageWidth.value = width;
+      state.imageHeight.value = height;
       const id = image.dataset.iosNoteContentId;
       state.imageEdits.set(id, { contentId: id, dataUrl, filename: "image.png" });
       state.error.textContent = "";
     } catch (error) { state.error.textContent = error.message; }
+    finally { state.imageOperation = false; }
   }
 
   function showInlineImages(images) {
@@ -295,8 +319,28 @@
 
     const addImage = createButton(getMessage("imageAdd", "Insert image"), () => chooseImage(false));
     const replaceImage = createButton(getMessage("imageReplace", "Replace image"), () => chooseImage(true));
-    const rotateLeft = createButton(getMessage("imageRotateLeft", "Rotate left"), () => rotateImage(-1));
-    const rotateRight = createButton(getMessage("imageRotateRight", "Rotate right"), () => rotateImage(1));
+    const rotate = createButton(getMessage("imageRotate", "Rotate"), () => transformImage(true));
+    const resize = createButton(getMessage("imageResize", "Resize image"), () => transformImage(false));
+    const imageWidth = document.createElement("input");
+    const imageHeight = document.createElement("input");
+    for (const input of [imageWidth, imageHeight]) {
+      input.type = "number";
+      input.min = "1";
+      input.max = "8192";
+      input.disabled = true;
+    }
+    imageWidth.id = "ios-notes-image-width";
+    imageHeight.id = "ios-notes-image-height";
+    imageWidth.setAttribute("aria-label", getMessage("imageWidth", "Width in pixels"));
+    imageHeight.setAttribute("aria-label", getMessage("imageHeight", "Height in pixels"));
+    imageWidth.placeholder = getMessage("imageWidth", "Width in pixels");
+    imageHeight.placeholder = getMessage("imageHeight", "Height in pixels");
+    const widthLabel = document.createElement("label");
+    widthLabel.htmlFor = imageWidth.id;
+    widthLabel.textContent = getMessage("imageWidth", "Width (px)");
+    const heightLabel = document.createElement("label");
+    heightLabel.htmlFor = imageHeight.id;
+    heightLabel.textContent = getMessage("imageHeight", "Height (px)");
     const removeImage = createButton(getMessage("imageRemove", "Remove image"), () => {
       const image = editorState?.selectedImage;
       if (!image) return;
@@ -306,13 +350,13 @@
     });
     addImage.id = "ios-notes-image-add";
     replaceImage.id = "ios-notes-image-replace";
-    rotateLeft.id = "ios-notes-image-rotate-left";
-    rotateRight.id = "ios-notes-image-rotate-right";
+    rotate.id = "ios-notes-image-rotate";
+    resize.id = "ios-notes-image-resize";
     removeImage.id = "ios-notes-image-remove";
-    const imageButtons = [replaceImage, rotateLeft, rotateRight, removeImage];
+    const imageButtons = [replaceImage, rotate, resize, removeImage];
     imageButtons.forEach(button => { button.disabled = true; });
 
-    status.append(statusLabel, error, addImage, ...imageButtons, cancelButton, saveButton);
+    status.append(statusLabel, error, addImage, replaceImage, rotate, widthLabel, imageWidth, heightLabel, imageHeight, resize, removeImage, cancelButton, saveButton);
 
     const surface = document.createElement("div");
     surface.id = "ios-imap-notes-editor-surface";
@@ -335,6 +379,8 @@
       saveButton,
       imageButtons,
       addImage,
+      imageWidth,
+      imageHeight,
       selectedImage: null,
       imageEdits: new Map(),
       selection: null,

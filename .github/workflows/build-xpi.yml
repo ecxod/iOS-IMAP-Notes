@@ -30,31 +30,25 @@ jobs:
       - name: Test Apple Notes MIME handling
         run: npm test
 
-      - name: Build standard and Header Controls XPIs
-        run: npm run build:xpi:all
+      - name: Build XPI
+        run: npm run build:xpi
 
       - name: Read extension version
         id: version
         run: echo "version=$(node -p "require('./manifest.json').version")" >> "$GITHUB_OUTPUT"
 
-      - name: Verify XPI variants
+      - name: Verify XPI
         run: |
           standard="dist/thunderbird-ios-imap-notes-${{ steps.version.outputs.version }}.xpi"
-          header_controls="dist/thunderbird-ios-imap-notes-${{ steps.version.outputs.version }}-header-controls.xpi"
           unzip -t "$standard"
-          unzip -t "$header_controls"
           test "$(unzip -p "$standard" manifest.json | jq 'has("experiment_apis")')" = false
-          test "$(unzip -p "$header_controls" manifest.json | jq 'has("experiment_apis")')" = true
           test "$(unzip -p "$standard" manifest.json | jq '.browser_specific_settings.gecko | has("update_url")')" = false
-          test "$(unzip -p "$header_controls" manifest.json | jq -r '.browser_specific_settings.gecko.update_url')" = "https://raw.githubusercontent.com/ecxod/iOS-IMAP-Notes/master/updates/header-controls.json"
           ! unzip -Z1 "$standard" | grep -Eq '^images/(check\.png|spinner\.gif)$'
           expected_hash=$(jq -r '.addons["iOSNotes@siliconvenice.net"].updates[-1].update_hash' updates/header-controls.json)
-          actual_hash="sha256:$(sha256sum "$header_controls" | cut -d ' ' -f 1)"
+          actual_hash="sha256:$(sha256sum "$standard" | cut -d ' ' -f 1)"
           test "$expected_hash" = "$actual_hash"
           ! unzip -Z1 "$standard" | grep -q '^experiments/'
-          unzip -Z1 "$header_controls" | grep -q '^experiments/notesHeader/implementation.js$'
-          ! unzip -p "$standard" scripts/header-controls.mjs | grep -q 'browser.notesHeader'
-          unzip -p "$header_controls" scripts/header-controls.mjs | grep -q 'browser.notesHeader'
+          ! unzip -Z1 "$standard" | grep -q '^scripts/header-controls.mjs$'
 
       - name: Upload XPI artifact
         uses: actions/upload-artifact@v4
