@@ -6,6 +6,8 @@ var notesHeader = class extends ExtensionCommon.ExtensionAPI {
     this.documents = new Map();
     this.className = "ios-imap-notes-header-mode";
     this.styleId = "ios-imap-notes-header-style";
+    this.newButtonId = "ios-imap-notes-new-note-button";
+    this.newNoteCallbacks = new Set();
     this.actionIds = [
       "hdrReplyButton", "hdrReplyToSenderButton", "hdrSmartReplyButton",
       "hdrReplyAllButton", "hdrReplyListButton", "hdrForwardButton",
@@ -32,11 +34,12 @@ var notesHeader = class extends ExtensionCommon.ExtensionAPI {
       }
     }
     document.documentElement?.classList.remove(this.className);
+    document.getElementById(this.newButtonId)?.remove();
     document.getElementById(this.styleId)?.remove();
     this.documents.delete(document);
   }
 
-  setMode(context, tabId, enabled) {
+  setMode(context, tabId, enabled, newNoteLabel) {
     const document = this.getDocument(context, tabId);
     if (!document) return false;
     if (!enabled) {
@@ -73,6 +76,29 @@ var notesHeader = class extends ExtensionCommon.ExtensionAPI {
       button.setAttribute("tabindex", "-1");
     }
     document.documentElement.classList.add(this.className);
+    const toolbar = document.getElementById("header-view-toolbar");
+    if (toolbar) {
+      let button = document.getElementById(this.newButtonId);
+      if (!button) {
+        button = document.createXULElement("toolbarbutton");
+        button.id = this.newButtonId;
+        button.classList.add("toolbarbutton-1", "message-header-view-button");
+        button.setAttribute("image", context.extension.rootURI.resolve("images/iOSNotes.png"));
+        button.addEventListener("command", () => {
+          const activeTabId = Number(button.getAttribute("data-tab-id"));
+          for (const callback of this.newNoteCallbacks) callback(activeTabId);
+        });
+      }
+      button.setAttribute("data-tab-id", String(tabId));
+      button.setAttribute("label", newNoteLabel);
+      button.setAttribute("tooltiptext", newNoteLabel);
+      const ownButtonId = `${ExtensionCommon.makeWidgetId(context.extension.id)}-messageDisplayAction-toolbarbutton`;
+      const ownButton = document.getElementById(ownButtonId);
+      const moreButton = document.getElementById("otherActionsButton");
+      if (ownButton?.parentNode === toolbar) toolbar.insertBefore(button, ownButton.nextSibling);
+      else if (moreButton?.parentNode === toolbar) toolbar.insertBefore(button, moreButton);
+      else if (button.parentNode !== toolbar) toolbar.append(button);
+    }
     return true;
   }
 
@@ -81,13 +107,25 @@ var notesHeader = class extends ExtensionCommon.ExtensionAPI {
   }
 
   getAPI(context) {
-    context.callOnClose({ close: () => this.cleanup() });
-    return { notesHeader: { setNoteMode: (tabId, enabled) => this.setMode(context, tabId, enabled) } };
+    context.callOnClose({ close: () => { this.cleanup(); this.newNoteCallbacks.clear(); } });
+    return { notesHeader: {
+      setNoteMode: (tabId, enabled, label) => this.setMode(context, tabId, enabled, label),
+      onNewNote: new ExtensionCommon.EventManager({
+        context,
+        name: "notesHeader.onNewNote",
+        register: fire => {
+          const callback = tabId => fire.async(tabId);
+          this.newNoteCallbacks.add(callback);
+          return () => this.newNoteCallbacks.delete(callback);
+        },
+      }).api(),
+    } };
   }
 
   onShutdown(isAppShutdown) {
     if (isAppShutdown) return;
     this.cleanup();
+    this.newNoteCallbacks.clear();
     Services.obs.notifyObservers(null, "startupcache-invalidate");
   }
 };

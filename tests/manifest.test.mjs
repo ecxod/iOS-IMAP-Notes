@@ -26,7 +26,7 @@ test("the standard manifest includes the header controls experiment", async () =
 
 test("the runtime toggles the notes header experiment", async () => {
   const background = await readFile(backgroundUrl, "utf8");
-  assert.match(background, /browser\.notesHeader\.setNoteMode\(tabId, appleNote\)/);
+  assert.match(background, /browser\.notesHeader\.setNoteMode\(tabId, appleNote,/);
 });
 
 test("legacy Header Controls updates migrate to the standard XPI", async () => {

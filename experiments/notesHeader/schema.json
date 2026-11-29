@@ -9,8 +9,17 @@
         "async": true,
         "parameters": [
           { "name": "tabId", "type": "integer" },
-          { "name": "enabled", "type": "boolean" }
+          { "name": "enabled", "type": "boolean" },
+          { "name": "newNoteLabel", "type": "string" }
         ]
+      }
+    ],
+    "events": [
+      {
+        "name": "onNewNote",
+        "type": "function",
+        "description": "Fired when the new note header action is activated.",
+        "parameters": [{ "name": "tabId", "type": "integer" }]
       }
     ]
   }

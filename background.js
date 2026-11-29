@@ -19,6 +19,7 @@ const DISPLAY_SCRIPT_ID = "ios-imap-notes-message-editor";
 const editingTabs = new Map();
 const pendingAutoEdit = new Map();
 const savingTabs = new Set();
+const creatingHeaderNotes = new Set();
 const MAX_INLINE_IMAGE_PREVIEW_BYTES = 6 * 1024 * 1024;
 
 function text(key, fallback) {
@@ -186,7 +187,7 @@ async function showInlineImages(tabId, messageId) {
 
 async function updateAction(tabId, appleNote, mode = "view", editable = true) {
   try {
-    await browser.notesHeader.setNoteMode(tabId, appleNote);
+    await browser.notesHeader.setNoteMode(tabId, appleNote, text("newNote", "New note"));
   } catch (error) {
     console.error("Could not update the Apple Notes message header", error);
   }
@@ -641,6 +642,21 @@ browser.runtime.onMessage.addListener((message, sender) =>
 );
 
 browser.messageDisplay.onMessageDisplayed.addListener(refreshDisplayedMessage);
+
+browser.notesHeader.onNewNote.addListener(async tabId => {
+  if (creatingHeaderNotes.has(tabId)) return;
+  creatingHeaderNotes.add(tabId);
+  try {
+    const displayed = await getDisplayedMessage(tabId);
+    if (!displayed?.folder) throw new Error(text("selectWritableFolder", "Select a writable mail folder for the new note."));
+    const created = await createNote({ displayedFolder: displayed.folder }, null);
+    await browser.messageDisplay.open({ messageId: created.id, location: "tab" });
+  } catch (error) {
+    await showError(error);
+  } finally {
+    creatingHeaderNotes.delete(tabId);
+  }
+});
 
 browser.messageDisplayAction.onClicked.addListener(async tab => {
   try {
