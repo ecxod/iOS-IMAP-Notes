@@ -10,6 +10,36 @@
     return browser.i18n.getMessage(key) || fallback;
   }
 
+  function insertMarkdown() {
+    const state = editorState;
+    if (!state || !globalThis.iosNotesMarkdown) return;
+    try {
+      const parsed = new DOMParser().parseFromString(globalThis.iosNotesMarkdown.convert(state.markdownInput.value), "text/html");
+      for (const link of parsed.querySelectorAll("a[href]")) {
+        if (!/^(https?:|mailto:|#)/i.test(link.getAttribute("href") || "")) link.removeAttribute("href");
+      }
+      const selection = window.getSelection();
+      state.surface.focus();
+      if (state.selection && state.surface.contains(state.selection.commonAncestorContainer)) {
+        const range = state.selection;
+        range.deleteContents();
+        const fragment = document.createDocumentFragment();
+        while (parsed.body.firstChild) {
+          fragment.append(document.importNode(parsed.body.firstChild, true));
+          parsed.body.firstChild.remove();
+        }
+        const last = fragment.lastChild;
+        range.insertNode(fragment);
+        if (last) { range.setStartAfter(last); range.collapse(true); selection.removeAllRanges(); selection.addRange(range); }
+      } else {
+        for (const node of [...parsed.body.childNodes]) state.surface.append(document.importNode(node, true));
+      }
+      state.markdownPanel.hidden = true;
+      state.markdownInput.value = "";
+      state.error.textContent = "";
+    } catch (error) { state.error.textContent = error.message; }
+  }
+
   function createButton(label, onClick) {
     const button = document.createElement("button");
     button.type = "button";
@@ -35,8 +65,10 @@
     editorState.saveButton.disabled = isBusy;
     editorState.cancelButton.disabled = isBusy;
     editorState.addImage.disabled = isBusy;
+    editorState.markdownButton.disabled = isBusy;
     editorState.imageWidth.disabled = isBusy || !editorState.selectedImage?.isConnected;
     editorState.imageHeight.disabled = isBusy || !editorState.selectedImage?.isConnected;
+    editorState.imageScale.disabled = isBusy || !editorState.selectedImage?.isConnected;
     for (const button of editorState.imageButtons) button.disabled = isBusy || !editorState.selectedImage?.isConnected;
     editorState.statusLabel.textContent = isBusy
       ? getMessage("savingNote", "Saving note…")
@@ -103,6 +135,7 @@
     const state = editorState;
     state.imageWidth.disabled = !image;
     state.imageHeight.disabled = !image;
+    state.imageScale.disabled = !image;
     state.imageWidth.value = image?.naturalWidth || "";
     state.imageHeight.value = image?.naturalHeight || "";
     if (image && !image.complete) image.addEventListener("load", () => {
@@ -178,7 +211,7 @@
     input.click();
   }
 
-  async function transformImage(rotate) {
+  async function transformImage(mode) {
     const state = editorState;
     const image = state?.selectedImage;
     if (!image || state.imageOperation) return;
@@ -189,13 +222,16 @@
       if (editorState !== state || state.selectedImage !== image || !image.isConnected) return;
       if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth * image.naturalHeight > 40000000) throw new Error(getMessage("imageTooLarge", "The image dimensions are too large."));
       const canvas = document.createElement("canvas");
-      const width = rotate ? image.naturalHeight : Number(state.imageWidth.value);
-      const height = rotate ? image.naturalWidth : Number(state.imageHeight.value);
+      const scale = Number(state.imageScale.value);
+      const scaled = mode === "scale" ? globalThis.iosNotesImageScale.dimensions(image.naturalWidth, image.naturalHeight, scale) : null;
+      if (mode === "scale" && !scaled) throw new Error(getMessage("imageScaleInvalid", "Enter a percentage greater than 0 and up to 1000."));
+      const width = mode === "rotate" ? image.naturalHeight : mode === "scale" ? scaled.width : Number(state.imageWidth.value);
+      const height = mode === "rotate" ? image.naturalWidth : mode === "scale" ? scaled.height : Number(state.imageHeight.value);
       if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 8192 || height > 8192 || width * height > 40000000) throw new Error(getMessage("imageDimensionsInvalid", "Choose dimensions from 1 to 8192 pixels, up to 40 megapixels."));
       canvas.width = width;
       canvas.height = height;
       const context = canvas.getContext("2d");
-      if (rotate) {
+      if (mode === "rotate") {
         context.translate(width / 2, height / 2);
         context.rotate(Math.PI / 2);
         context.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
@@ -318,9 +354,26 @@
     const saveButton = createButton(getMessage("Save", "Save"), save);
 
     const addImage = createButton(getMessage("imageAdd", "Insert image"), () => chooseImage(false));
+    const markdownButton = createButton(getMessage("markdownOpen", "Insert Markdown"), () => {
+      if (!editorState) return;
+      editorState.markdownPanel.hidden = false;
+      editorState.markdownInput.focus();
+    });
+    markdownButton.id = "ios-notes-markdown-open";
     const replaceImage = createButton(getMessage("imageReplace", "Replace image"), () => chooseImage(true));
-    const rotate = createButton(getMessage("imageRotate", "Rotate"), () => transformImage(true));
-    const resize = createButton(getMessage("imageResize", "Resize image"), () => transformImage(false));
+    const rotate = createButton(getMessage("imageRotate", "Rotate"), () => transformImage("rotate"));
+    const resize = createButton(getMessage("imageResize", "Resize image"), () => transformImage("resize"));
+    const stretch = createButton(getMessage("imageScale", "Scale"), () => transformImage("scale"));
+    const imageScale = document.createElement("input");
+    imageScale.id = "ios-notes-image-scale";
+    imageScale.type = "number";
+    imageScale.min = "1";
+    imageScale.max = "1000";
+    imageScale.value = "100";
+    imageScale.disabled = true;
+    const scaleLabel = document.createElement("label");
+    scaleLabel.htmlFor = imageScale.id;
+    scaleLabel.textContent = getMessage("imageScalePercent", "Scale (%)");
     const imageWidth = document.createElement("input");
     const imageHeight = document.createElement("input");
     for (const input of [imageWidth, imageHeight]) {
@@ -352,11 +405,25 @@
     replaceImage.id = "ios-notes-image-replace";
     rotate.id = "ios-notes-image-rotate";
     resize.id = "ios-notes-image-resize";
+    stretch.id = "ios-notes-image-scale-button";
     removeImage.id = "ios-notes-image-remove";
-    const imageButtons = [replaceImage, rotate, resize, removeImage];
+    const imageButtons = [replaceImage, rotate, resize, stretch, removeImage];
     imageButtons.forEach(button => { button.disabled = true; });
 
-    status.append(statusLabel, error, addImage, replaceImage, rotate, widthLabel, imageWidth, heightLabel, imageHeight, resize, removeImage, cancelButton, saveButton);
+    status.append(statusLabel, error, markdownButton, addImage, replaceImage, rotate, widthLabel, imageWidth, heightLabel, imageHeight, resize, scaleLabel, imageScale, stretch, removeImage, cancelButton, saveButton);
+
+    const markdownPanel = document.createElement("div");
+    markdownPanel.id = "ios-notes-markdown-panel";
+    markdownPanel.hidden = true;
+    const markdownInput = document.createElement("textarea");
+    markdownInput.id = "ios-notes-markdown-input";
+    markdownInput.setAttribute("aria-label", getMessage("markdownInput", "Markdown text"));
+    markdownInput.placeholder = getMessage("markdownInput", "Markdown text");
+    const markdownInsert = createButton(getMessage("markdownInsert", "Insert formatted text"), insertMarkdown);
+    markdownInsert.id = "ios-notes-markdown-insert";
+    const markdownCancel = createButton(getMessage("cancel", "Cancel"), () => { markdownPanel.hidden = true; surface.focus(); });
+    markdownCancel.id = "ios-notes-markdown-cancel";
+    markdownPanel.append(markdownInput, markdownInsert, markdownCancel);
 
     const surface = document.createElement("div");
     surface.id = "ios-imap-notes-editor-surface";
@@ -364,7 +431,7 @@
     surface.spellcheck = true;
     surface.append(...(imageContent || displayedNodes));
 
-    shell.append(status, surface);
+    shell.append(status, markdownPanel, surface);
     host.append(shell);
 
     editorState = {
@@ -379,8 +446,12 @@
       saveButton,
       imageButtons,
       addImage,
+      markdownButton,
+      markdownPanel,
+      markdownInput,
       imageWidth,
       imageHeight,
+      imageScale,
       selectedImage: null,
       imageEdits: new Map(),
       selection: null,

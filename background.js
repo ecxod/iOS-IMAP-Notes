@@ -740,7 +740,7 @@ async function init() {
   await browser.scripting.messageDisplay.registerScripts([{
     id: DISPLAY_SCRIPT_ID,
     css: ["/message-display/editor.css"],
-    js: ["/message-display/editor.js"],
+    js: ["/message-display/vendor/marked.umd.js", "/message-display/markdown.js", "/message-display/image-scale.js", "/message-display/editor.js"],
     runAt: "document_idle",
   }]).catch(error => {
     if (!errorMessage(error).includes("already exists")) {

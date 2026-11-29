@@ -95,9 +95,11 @@ Apple stores attachments in IMAP notes as `multipart/related` messages. The HTML
 contains `application/x-apple-msg-attachment` objects that reference inline MIME
 parts by Content-ID. The Thunderbird extension can edit notes containing
 supported inline PNG, JPEG, GIF and WebP images, subject to a 6 MB combined
-image limit. Images can be inserted, replaced, removed, rotated and resized
-independently by width and height; GIF transformations are disabled to preserve
-animation. Other attachments and unsupported HTML
+image limit. Images can be inserted, replaced, removed, rotated, resized
+independently by width and height, or scaled proportionally by a percentage of
+their current size; GIF transformations are disabled to preserve animation.
+Apple Notes may display image previews at its own size regardless of their pixel
+dimensions. Other attachments and unsupported HTML
 remain read-only. A reviewable compatibility test
 note can be generated without changing a mailbox:
 
@@ -110,6 +112,12 @@ node scripts/create-attachment-note.mjs \
 
 Import the generated `.eml` unchanged into the IMAP Notes folder to test it on
 an Apple device.
+
+The editor's **Insert Markdown** action converts the entered Markdown to
+formatted HTML at the cursor. It does not store a Markdown source or replace the
+whole note. Raw HTML is escaped and Markdown images are shown as text; use the
+image insertion tool for attachments. The bundled Marked parser and its source
+map are distributed under the MIT license in `message-display/vendor/`.
 
 Thunderbird 128 and newer resolves those Content-IDs through its attachment API
 and displays supported image parts in the note body as well as in Thunderbird's
@@ -200,7 +208,7 @@ release must include the generated `.exe`, `.exe.blockmap` and `latest.yml` file
 
 ## Compatibility
 
-Version 1.4.18 targets Thunderbird 128 and newer. Older releases remain available
+Version 1.4.19 targets Thunderbird 128 and newer. Older releases remain available
 for Thunderbird 115 and earlier extension behavior.
 
 ## Contributors
