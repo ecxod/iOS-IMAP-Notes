@@ -36,6 +36,9 @@ function hasUnsupportedPart(parts) {
       }
       continue;
     }
+    if (/^image\/(png|jpeg|gif|webp)(?:\s*;|$)/.test(contentType)) {
+      continue;
+    }
     if (!contentType.startsWith("text/html") && !contentType.startsWith("text/plain")) {
       return true;
     }

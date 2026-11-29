@@ -127,8 +127,10 @@ By default, the previous message is moved to the Local Folders Trash as a backup
 
 Apple stores attachments in IMAP notes as `multipart/related` messages. The HTML
 contains `application/x-apple-msg-attachment` objects that reference inline MIME
-parts by Content-ID. The Thunderbird extension renders supported images inline
-but keeps attachment-bearing notes read-only. A reviewable compatibility test
+parts by Content-ID. The Thunderbird extension can edit notes containing
+supported inline PNG, JPEG, GIF and WebP images, subject to a 6 MB combined
+image limit. All existing images must remain present when saving; other
+attachments and unsupported HTML remain read-only. A reviewable compatibility test
 note can be generated without changing a mailbox:
 
 ```sh
@@ -234,7 +236,7 @@ release must include the generated `.exe`, `.exe.blockmap` and `latest.yml` file
 
 ## Compatibility
 
-Version 1.4.15 targets Thunderbird 128 and newer. The Standard edition uses only
+Version 1.4.16 targets Thunderbird 128 and newer. The Standard edition uses only
 built-in MailExtension APIs and has no Experiment-specific maximum version. The
 Header Controls edition is limited to Thunderbird 154 because its native Message
 Header Toolbar integration must be verified for each new Thunderbird major

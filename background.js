@@ -117,6 +117,56 @@ async function getInlineImagePreviews(messageId) {
   return previews;
 }
 
+async function getEditableImages(messageId) {
+  const attachments = await browser.messages.listAttachments(messageId);
+  const images = [];
+  let totalBytes = 0;
+  for (const attachment of attachments) {
+    const contentId = normalizeContentId(attachment.contentId);
+    const contentType = String(attachment.contentType || "").toLowerCase();
+    if (!contentId || !/^[^<>\s]+$/.test(contentId) ||
+        !/^image\/(png|jpeg|gif|webp)$/.test(contentType) ||
+        !attachment.partName || images.some(image => image.contentId === contentId)) {
+      throw new Error("Unsupported or ambiguous image attachment; the note remains read-only.");
+    }
+    const file = await browser.messages.getAttachmentFile(messageId, attachment.partName);
+    totalBytes += file.size;
+    if (totalBytes > MAX_INLINE_IMAGE_PREVIEW_BYTES) {
+      throw new Error("The note's images exceed the 6 MB editing limit.");
+    }
+    images.push({ contentId, contentType, filename: attachment.name || file.name || "image", data: new Uint8Array(await file.arrayBuffer()), dataUrl: await fileToDataUrl(file) });
+  }
+  return images;
+}
+
+function countImageParts(parts) {
+  return (parts || []).reduce((total, part) => total +
+    (String(part.contentType || "").toLowerCase().startsWith("image/") ? 1 : 0) +
+    countImageParts(part.parts), 0);
+}
+
+async function getNoteImages(messageId, full) {
+  const images = await getEditableImages(messageId);
+  if (images.length !== countImageParts(full.parts)) {
+    throw new Error("Some image attachments could not be read; the original note remains unchanged.");
+  }
+  return images;
+}
+
+function validateImageReferences(html, images) {
+  const document = new DOMParser().parseFromString(html, "text/html");
+  const objects = [...document.querySelectorAll('object[type="application/x-apple-msg-attachment"]')];
+  const ids = objects.map(object => {
+    const data = object.getAttribute("data") || "";
+    return data.toLowerCase().startsWith("cid:") ? normalizeContentId(data.slice(4)) : "";
+  });
+  if (document.querySelector("img, object:not([type='application/x-apple-msg-attachment'])") ||
+      ids.length !== images.length || new Set(ids).size !== ids.length ||
+      images.some(image => !ids.includes(image.contentId))) {
+    throw new Error("Image references changed or are unsupported; the original note was not modified.");
+  }
+}
+
 async function showInlineImages(tabId, messageId) {
   try {
     const images = await getInlineImagePreviews(messageId);
@@ -248,18 +298,24 @@ async function beginEditing(tabId, message = null, options = {}) {
     ));
   }
 
+  const images = await getNoteImages(displayed.id, note.full);
+  if (images.length) validateImageReferences(note.parsed.bodyHtml, images);
+
   const stillDisplayed = await getDisplayedMessage(tabId);
   if (!isSameMessage(displayed, stillDisplayed)) {
     return false;
   }
 
-  await browser.tabs.sendMessage(tabId, {
+  const response = await browser.tabs.sendMessage(tabId, {
     command: "notes:begin-edit",
     note: {
       isAppleNote: true,
       subject: note.parsed.subject,
+      bodyHtml: note.parsed.bodyHtml,
+      images: images.map(({ contentId, dataUrl, filename }) => ({ contentId, dataUrl, name: filename })),
     },
   });
+  if (!response?.ok) throw new Error(response?.error || "Could not open the note editor.");
   editingTabs.set(tabId, {
     author: note.header.author,
     folderId: note.header.folder.id,
@@ -337,7 +393,7 @@ async function findMovedMessage(folderId, headerMessageId, originalId) {
   throw new Error(text("updatedNoteNotFound", "The updated note was not found in its IMAP folder."));
 }
 
-async function replaceStoredNote(original, rawMessage) {
+async function replaceStoredNote(original, rawMessage, expectedImages = []) {
   const trash = await getLocalTrashFolder();
   const tempFile = new File(
     [rawMessage],
@@ -357,7 +413,25 @@ async function replaceStoredNote(original, rawMessage) {
     original.id,
   );
 
-  if (await getPref("putOriginalInTrash")) {
+  if (expectedImages.length) {
+    const importedFull = await browser.messages.getFull(moved.id);
+    const importedImages = await getNoteImages(moved.id, importedFull);
+    const importedNote = await getNote(moved.id);
+    if (!importedNote) throw new Error("The saved note could not be verified; the original remains unchanged.");
+    validateImageReferences(importedNote.parsed.bodyHtml, importedImages);
+    for (const expected of expectedImages) {
+      const actual = importedImages.find(image => image.contentId === expected.contentId);
+      if (!actual || actual.contentType !== expected.contentType || actual.data.length !== expected.data.length ||
+          actual.data.some((byte, index) => byte !== expected.data[index])) {
+        throw new Error("The saved image could not be verified; the original remains unchanged.");
+      }
+    }
+    if (importedImages.length !== expectedImages.length) {
+      throw new Error("The saved images could not be verified; the original remains unchanged.");
+    }
+  }
+
+  if (expectedImages.length || await getPref("putOriginalInTrash")) {
     await browser.messages.move([original.id], trash.id);
   } else {
     await browser.messages.delete([original.id], true);
@@ -384,6 +458,9 @@ async function saveNote(tabId, bodyHtml, subject) {
 
   await assertNoteUnchanged(tabId, displayed, note);
 
+  const images = await getNoteImages(displayed.id, note.full);
+  if (images.length) validateImageReferences(bodyHtml, images);
+
   const currentUuid = note.full.headers["x-universally-unique-identifier"]?.[0];
   const identity = uniqueHeaders({
     subject,
@@ -398,8 +475,8 @@ async function saveNote(tabId, bodyHtml, subject) {
   headers["x-uniform-type-identifier"] = [APPLE_NOTE_UTI];
 
   const html = replaceAppleNoteBody(note.parsed, bodyHtml);
-  const raw = createRawMessage(headers, html);
-  const updated = await replaceStoredNote(note.header, raw);
+  const raw = createRawAppleNoteMessage(headers, html, images);
+  const updated = await replaceStoredNote(note.header, raw, images);
 
   editingTabs.delete(tabId);
   await updateAction(tabId, true);

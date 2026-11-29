@@ -92,7 +92,7 @@ test("finds an HTML note body in nested MIME parts", () => {
   assert.equal(parseAppleNote(nested).bodyHtml, "Shopping<div>Milk</div>");
 });
 
-test("keeps Apple notes with MIME attachments out of the destructive editor", () => {
+test("permits image notes while keeping unsupported attachments read-only", () => {
   const note = noteMessage("", [
     {
       contentType: "multipart/related",
@@ -104,6 +104,8 @@ test("keeps Apple notes with MIME attachments out of the destructive editor", ()
   ]);
 
   assert.equal(isAppleNote(note), true);
+  assert.equal(isAppleNoteEditable(note), true);
+  note.parts[0].parts.push({ contentType: "application/pdf", name: "file.pdf" });
   assert.equal(isAppleNoteEditable(note), false);
   assert.equal(isAppleNoteEditable(noteMessage("Plain note")), true);
 });

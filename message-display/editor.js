@@ -61,10 +61,17 @@
       return;
     }
 
+    const copy = editorState.surface.cloneNode(true);
+    for (const image of copy.querySelectorAll('img[data-ios-note-content-id]')) {
+      const object = document.createElement("object");
+      object.setAttribute("type", "application/x-apple-msg-attachment");
+      object.setAttribute("data", `cid:${image.dataset.iosNoteContentId}`);
+      image.replaceWith(object);
+    }
     setBusy(true);
     const response = await browser.runtime.sendMessage({
       command: "notes:save",
-      bodyHtml: editorState.surface.innerHTML,
+      bodyHtml: copy.innerHTML,
       subject: getSubject(editorState.surface, editorState.originalSubject),
     });
 
@@ -124,7 +131,38 @@
 
   function beginEditing(note) {
     if (editorState || !note?.isAppleNote) {
-      return;
+      return { ok: false, error: "The editor is already open." };
+    }
+
+    let imageContent = null;
+    if (note.images?.length) {
+      const parsed = new DOMParser().parseFromString(note.bodyHtml, "text/html");
+      const allowed = new Set("div span p br b strong i em u s strike del blockquote ul ol li table thead tbody tfoot tr td th h1 h2 h3 h4 h5 h6 pre code a font figure figcaption hr object".split(" "));
+      for (const element of parsed.body.querySelectorAll("*")) {
+        if (!allowed.has(element.localName)) return { ok: false, error: "This note contains unsupported HTML and remains read-only." };
+        for (const attribute of [...element.attributes]) {
+          if (/^on/i.test(attribute.name) || ["src", "srcset", "background"].includes(attribute.name.toLowerCase()) ||
+              (attribute.name.toLowerCase() === "style" && /url\s*\(|expression\s*\(|@import/i.test(attribute.value)) ||
+              (attribute.name.toLowerCase() === "href" && !/^(https?:|mailto:|#)/i.test(attribute.value))) {
+            return { ok: false, error: "This note contains unsupported HTML attributes and remains read-only." };
+          }
+        }
+      }
+      const images = new Map(note.images.map(image => [image.contentId, image]));
+      for (const object of parsed.body.querySelectorAll("object")) {
+        const value = object.getAttribute("data") || "";
+        const id = value.toLowerCase().startsWith("cid:") ? value.slice(4).replace(/^<|>$/g, "").toLowerCase() : "";
+        const image = images.get(id);
+        if (object.getAttribute("type") !== "application/x-apple-msg-attachment" || !image || !image.dataUrl.startsWith("data:image/")) {
+          return { ok: false, error: "An image could not be matched; the note remains read-only." };
+        }
+        const preview = parsed.createElement("img");
+        preview.setAttribute("src", image.dataUrl);
+        preview.setAttribute("alt", image.name);
+        preview.dataset.iosNoteContentId = id;
+        object.replaceWith(preview);
+      }
+      imageContent = [...parsed.body.childNodes];
     }
 
     const host = document.querySelector(".moz-text-html") || document.body;
@@ -158,7 +196,7 @@
     surface.id = "ios-imap-notes-editor-surface";
     surface.contentEditable = "true";
     surface.spellcheck = true;
-    surface.append(...displayedNodes);
+    surface.append(...(imageContent || displayedNodes));
 
     shell.append(status, surface);
     host.append(shell);
@@ -177,13 +215,13 @@
 
     surface.focus();
     browser.runtime.sendMessage({ command: "notes:editing-started" });
+    return { ok: true };
   }
 
   browser.runtime.onMessage.addListener(message => {
     switch (message?.command) {
       case "notes:begin-edit":
-        beginEditing(message.note);
-        break;
+        return Promise.resolve(beginEditing(message.note));
       case "notes:show-inline-images":
         showInlineImages(message.images);
         break;
