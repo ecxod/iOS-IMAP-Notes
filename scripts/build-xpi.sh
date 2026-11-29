@@ -53,6 +53,7 @@ cp \
   scripts/apple-note.mjs \
   scripts/folder-refresh.mjs \
   scripts/header-controls.mjs \
+  scripts/note-image-edits.mjs \
   scripts/i18n.js \
   scripts/rfc822.mjs \
   "$stage_dir/scripts/"

@@ -34,6 +34,8 @@
     editorState.surface.contentEditable = String(!isBusy);
     editorState.saveButton.disabled = isBusy;
     editorState.cancelButton.disabled = isBusy;
+    editorState.addImage.disabled = isBusy;
+    for (const button of editorState.imageButtons) button.disabled = isBusy || !editorState.selectedImage?.isConnected;
     editorState.statusLabel.textContent = isBusy
       ? getMessage("savingNote", "Saving note…")
       : getMessage("editingNote", "Editing Apple note");
@@ -62,7 +64,9 @@
     }
 
     const copy = editorState.surface.cloneNode(true);
+    const imageIds = new Set();
     for (const image of copy.querySelectorAll('img[data-ios-note-content-id]')) {
+      imageIds.add(image.dataset.iosNoteContentId);
       const object = document.createElement("object");
       object.setAttribute("type", "application/x-apple-msg-attachment");
       object.setAttribute("data", `cid:${image.dataset.iosNoteContentId}`);
@@ -73,6 +77,7 @@
       command: "notes:save",
       bodyHtml: copy.innerHTML,
       subject: getSubject(editorState.surface, editorState.originalSubject),
+      imageEdits: [...editorState.imageEdits.values()].filter(edit => imageIds.has(edit.contentId)),
     });
 
     if (!response?.ok) {
@@ -85,6 +90,104 @@
 
   function cancel() {
     finishEditing({ restore: true });
+  }
+
+  function selectImage(image) {
+    if (!editorState) return;
+    editorState.selectedImage?.classList.remove("ios-notes-image-selected");
+    editorState.selectedImage = image;
+    image?.classList.add("ios-notes-image-selected");
+    for (const button of editorState.imageButtons) button.disabled = !image;
+  }
+
+  function readImage(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !/^image\/(png|jpeg|gif|webp)$/.test(file.type) || file.size > 6 * 1024 * 1024) {
+        reject(new Error(getMessage("imageInvalid", "Choose a PNG, JPEG, GIF or WebP image up to 6 MB.")));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function makeImage(contentId, dataUrl, name) {
+    const image = document.createElement("img");
+    image.src = dataUrl;
+    image.alt = name || "Image";
+    image.dataset.iosNoteContentId = contentId;
+    image.draggable = false;
+    return image;
+  }
+
+  async function chooseImage(replace) {
+    if (!editorState) return;
+    const state = editorState;
+    const selected = state.selectedImage;
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/png,image/jpeg,image/gif,image/webp";
+    input.addEventListener("change", async () => {
+      if (!input.files?.length || editorState !== state) return;
+      try {
+        const file = input.files[0];
+        const dataUrl = await readImage(file);
+        if (editorState !== state) return;
+        const randomId = [...crypto.getRandomValues(new Uint8Array(16))]
+          .map(byte => byte.toString(16).padStart(2, "0")).join("");
+        const id = replace && selected?.isConnected ? selected.dataset.iosNoteContentId : `${randomId}@mobilenotes.apple.com`;
+        const image = makeImage(id, dataUrl, file.name);
+        if (replace && selected?.isConnected) {
+          selected.replaceWith(image);
+        } else {
+          state.surface.focus();
+          const selection = window.getSelection();
+          if (state.selection && state.surface.contains(state.selection.commonAncestorContainer)) {
+            selection.removeAllRanges();
+            selection.addRange(state.selection);
+            state.selection.deleteContents();
+            state.selection.insertNode(image);
+            state.selection.setStartAfter(image);
+            state.selection.collapse(true);
+            selection.removeAllRanges();
+            selection.addRange(state.selection);
+          } else {
+            state.surface.append(image);
+          }
+        }
+        state.imageEdits.set(id, { contentId: id, dataUrl, filename: file.name });
+        selectImage(image);
+        state.error.textContent = "";
+      } catch (error) { state.error.textContent = error.message; }
+    }, { once: true });
+    input.click();
+  }
+
+  async function rotateImage(direction) {
+    const state = editorState;
+    const image = state?.selectedImage;
+    if (!image) return;
+    try {
+      if (image.src.startsWith("data:image/gif")) throw new Error(getMessage("imageGifRotate", "GIF images cannot be rotated without losing animation. Replace it with a PNG or JPEG first."));
+      await image.decode();
+      if (editorState !== state || !image.isConnected) return;
+      if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth * image.naturalHeight > 40000000) throw new Error(getMessage("imageTooLarge", "The image dimensions are too large."));
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalHeight;
+      canvas.height = image.naturalWidth;
+      const context = canvas.getContext("2d");
+      context.translate(canvas.width / 2, canvas.height / 2);
+      context.rotate(direction * Math.PI / 2);
+      context.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
+      const dataUrl = canvas.toDataURL("image/png");
+      if (dataUrl.length > Math.ceil(6 * 1024 * 1024 / 3) * 4 + 32) throw new Error(getMessage("imageTooLarge", "The image is too large."));
+      image.src = dataUrl;
+      const id = image.dataset.iosNoteContentId;
+      state.imageEdits.set(id, { contentId: id, dataUrl, filename: "image.png" });
+      state.error.textContent = "";
+    } catch (error) { state.error.textContent = error.message; }
   }
 
   function showInlineImages(images) {
@@ -190,7 +293,26 @@
     const cancelButton = createButton(getMessage("cancel", "Cancel"), cancel);
     const saveButton = createButton(getMessage("Save", "Save"), save);
 
-    status.append(statusLabel, error, cancelButton, saveButton);
+    const addImage = createButton(getMessage("imageAdd", "Insert image"), () => chooseImage(false));
+    const replaceImage = createButton(getMessage("imageReplace", "Replace image"), () => chooseImage(true));
+    const rotateLeft = createButton(getMessage("imageRotateLeft", "Rotate left"), () => rotateImage(-1));
+    const rotateRight = createButton(getMessage("imageRotateRight", "Rotate right"), () => rotateImage(1));
+    const removeImage = createButton(getMessage("imageRemove", "Remove image"), () => {
+      const image = editorState?.selectedImage;
+      if (!image) return;
+      editorState.imageEdits.delete(image.dataset.iosNoteContentId);
+      image.remove();
+      selectImage(null);
+    });
+    addImage.id = "ios-notes-image-add";
+    replaceImage.id = "ios-notes-image-replace";
+    rotateLeft.id = "ios-notes-image-rotate-left";
+    rotateRight.id = "ios-notes-image-rotate-right";
+    removeImage.id = "ios-notes-image-remove";
+    const imageButtons = [replaceImage, rotateLeft, rotateRight, removeImage];
+    imageButtons.forEach(button => { button.disabled = true; });
+
+    status.append(statusLabel, error, addImage, ...imageButtons, cancelButton, saveButton);
 
     const surface = document.createElement("div");
     surface.id = "ios-imap-notes-editor-surface";
@@ -211,7 +333,17 @@
       surface,
       cancelButton,
       saveButton,
+      imageButtons,
+      addImage,
+      selectedImage: null,
+      imageEdits: new Map(),
+      selection: null,
     };
+
+    surface.addEventListener("click", event => {
+      const image = event.target.closest?.("img[data-ios-note-content-id]");
+      selectImage(image && surface.contains(image) ? image : null);
+    });
 
     surface.focus();
     browser.runtime.sendMessage({ command: "notes:editing-started" });
@@ -244,6 +376,14 @@
     } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
       event.preventDefault();
       save();
+    }
+  });
+
+  document.addEventListener("selectionchange", () => {
+    if (!editorState) return;
+    const selection = window.getSelection();
+    if (selection.rangeCount && editorState.surface.contains(selection.anchorNode)) {
+      editorState.selection = selection.getRangeAt(0).cloneRange();
     }
   });
 

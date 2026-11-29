@@ -10,6 +10,7 @@ import {
   waitForAppleNote,
 } from "./scripts/apple-note.mjs";
 import { createRawAppleNoteMessage } from "./scripts/rfc822.mjs";
+import { applyImageEdits } from "./scripts/note-image-edits.mjs";
 import {
   addNewNoteHeaderListener,
   refreshNoteFolder,
@@ -153,7 +154,7 @@ async function getNoteImages(messageId, full) {
   return images;
 }
 
-function validateImageReferences(html, images) {
+function getImageReferences(html) {
   const document = new DOMParser().parseFromString(html, "text/html");
   const objects = [...document.querySelectorAll('object[type="application/x-apple-msg-attachment"]')];
   const ids = objects.map(object => {
@@ -161,8 +162,15 @@ function validateImageReferences(html, images) {
     return data.toLowerCase().startsWith("cid:") ? normalizeContentId(data.slice(4)) : "";
   });
   if (document.querySelector("img, object:not([type='application/x-apple-msg-attachment'])") ||
-      ids.length !== images.length || new Set(ids).size !== ids.length ||
-      images.some(image => !ids.includes(image.contentId))) {
+      ids.some(id => !id) || new Set(ids).size !== ids.length) {
+    throw new Error("Image references changed or are unsupported; the original note was not modified.");
+  }
+  return ids;
+}
+
+function validateImageReferences(html, images) {
+  const ids = getImageReferences(html);
+  if (ids.length !== images.length || images.some(image => !ids.includes(image.contentId))) {
     throw new Error("Image references changed or are unsupported; the original note was not modified.");
   }
 }
@@ -393,7 +401,7 @@ async function findMovedMessage(folderId, headerMessageId, originalId) {
   throw new Error(text("updatedNoteNotFound", "The updated note was not found in its IMAP folder."));
 }
 
-async function replaceStoredNote(original, rawMessage, expectedImages = []) {
+async function replaceStoredNote(original, rawMessage, expectedImages = [], preserveOriginal = false) {
   const trash = await getLocalTrashFolder();
   const tempFile = new File(
     [rawMessage],
@@ -431,7 +439,7 @@ async function replaceStoredNote(original, rawMessage, expectedImages = []) {
     }
   }
 
-  if (expectedImages.length || await getPref("putOriginalInTrash")) {
+  if (preserveOriginal || expectedImages.length || await getPref("putOriginalInTrash")) {
     await browser.messages.move([original.id], trash.id);
   } else {
     await browser.messages.delete([original.id], true);
@@ -439,7 +447,7 @@ async function replaceStoredNote(original, rawMessage, expectedImages = []) {
   return moved;
 }
 
-async function saveNote(tabId, bodyHtml, subject) {
+async function saveNote(tabId, bodyHtml, subject, imageEdits = []) {
   const displayed = await getDisplayedMessage(tabId);
   if (!displayed) {
     throw new Error(text("noDisplayedNote", "No Apple note is currently displayed."));
@@ -458,8 +466,9 @@ async function saveNote(tabId, bodyHtml, subject) {
 
   await assertNoteUnchanged(tabId, displayed, note);
 
-  const images = await getNoteImages(displayed.id, note.full);
-  if (images.length) validateImageReferences(bodyHtml, images);
+  const originalImages = await getNoteImages(displayed.id, note.full);
+  const images = applyImageEdits(originalImages, getImageReferences(bodyHtml), imageEdits);
+  validateImageReferences(bodyHtml, images);
 
   const currentUuid = note.full.headers["x-universally-unique-identifier"]?.[0];
   const identity = uniqueHeaders({
@@ -476,7 +485,7 @@ async function saveNote(tabId, bodyHtml, subject) {
 
   const html = replaceAppleNoteBody(note.parsed, bodyHtml);
   const raw = createRawAppleNoteMessage(headers, html, images);
-  const updated = await replaceStoredNote(note.header, raw, images);
+  const updated = await replaceStoredNote(note.header, raw, images, originalImages.length > 0);
 
   editingTabs.delete(tabId);
   await updateAction(tabId, true);
@@ -624,7 +633,7 @@ async function handleRuntimeMessage(message, sender) {
       }
       savingTabs.add(tabId);
       try {
-        const updated = await saveNote(tabId, message.bodyHtml, message.subject);
+        const updated = await saveNote(tabId, message.bodyHtml, message.subject, message.imageEdits);
         return { ok: true, messageId: updated.id };
       } catch (error) {
         console.error("Could not save Apple note", error);
