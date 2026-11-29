@@ -62,7 +62,8 @@ When an Apple Note is displayed, **Edit note** in the Message Header Toolbar
 enables editing directly inside the Message Body. During editing, the same
 action becomes **Save note**. Reply, Forward, Archive, Junk and Star actions in
 the message header are hidden while an Apple Note is displayed and restored
-when viewing ordinary messages. Delete and More remain available.
+when viewing ordinary messages. Header action buttons from other extensions
+are also hidden; the Notes action, Delete and More remain available.
 
 The **Refresh notes** button in Thunderbird's unified mail toolbar requests an
 immediate update of the displayed IMAP folder. Finish or cancel an open note
@@ -208,7 +209,7 @@ release must include the generated `.exe`, `.exe.blockmap` and `latest.yml` file
 
 ## Compatibility
 
-Version 1.4.21 targets Thunderbird 128 through 154. The upper limit reflects
+Version 1.4.22 targets Thunderbird 128 through 154. The upper limit reflects
 the versions supported by the previous header experiment; newer major versions
 need verification. Older releases remain available for Thunderbird 115 and
 earlier extension behavior.

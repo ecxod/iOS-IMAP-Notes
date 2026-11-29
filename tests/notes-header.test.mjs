@@ -32,7 +32,7 @@ test("notes hide header actions and restore exact prior states for mail and shut
   const source = await readFile(new URL("../experiments/notesHeader/implementation.js", import.meta.url), "utf8");
   let invalidated = false;
   const context = vm.createContext({
-    ExtensionCommon: { ExtensionAPI: class {} },
+    ExtensionCommon: { ExtensionAPI: class {}, makeWidgetId: () => "iosnotes_siliconvenice_net" },
     Ci: { nsIDOMWindow: class {} },
     Services: { obs: { notifyObservers: () => { invalidated = true; } } },
   });
@@ -46,7 +46,7 @@ test("notes hide header actions and restore exact prior states for mail and shut
   star.setAttribute("hidden", "existing");
   const nativeTab = { mode: { name: "mail3PaneTab" }, chromeBrowser: { contentWindow: { messageBrowser: { contentWindow: { document } } } } };
   let closer;
-  const api = experiment.getAPI({ extension: { tabManager: { get: () => ({ nativeTab }) } }, callOnClose: value => { closer = value; } }).notesHeader;
+  const api = experiment.getAPI({ extension: { id: "iOSNotes@siliconvenice.net", tabManager: { get: () => ({ nativeTab }) } }, callOnClose: value => { closer = value; } }).notesHeader;
 
   assert.equal(api.setNoteMode(1, true), true);
   assert.equal(reply.getAttribute("aria-disabled"), "true");
@@ -55,6 +55,8 @@ test("notes hide header actions and restore exact prior states for mail and shut
   assert.equal(reply.getAttribute("tabindex"), "-1");
   assert.equal(document.documentElement.classList.contains("ios-imap-notes-header-mode"), true);
   assert.match(document.getElementById("ios-imap-notes-header-style").textContent, /display: none !important/);
+  assert.match(document.getElementById("ios-imap-notes-header-style").textContent, /\[id\$="-messageDisplayAction-toolbarbutton"\]/);
+  assert.match(document.getElementById("ios-imap-notes-header-style").textContent, /:not\(\[id="iosnotes_siliconvenice_net-messageDisplayAction-toolbarbutton"\]\)/);
   api.setNoteMode(1, true);
   api.setNoteMode(1, false);
   assert.equal(reply.getAttribute("tabindex"), "2");

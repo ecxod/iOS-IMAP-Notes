@@ -51,7 +51,9 @@ var notesHeader = class extends ExtensionCommon.ExtensionAPI {
     if (!document.getElementById(this.styleId)) {
       const style = document.createElement("style");
       style.id = this.styleId;
+      const ownButtonId = `${ExtensionCommon.makeWidgetId(context.extension.id)}-messageDisplayAction-toolbarbutton`;
       style.textContent = this.actionIds.map(id => `:root.${this.className} #${id}`).join(",\n") +
+        `,\n:root.${this.className} #header-view-toolbar [id$="-messageDisplayAction-toolbarbutton"]:not([id="${ownButtonId}"])` +
         " { display: none !important; }";
       document.head.append(style);
     }
