@@ -2,10 +2,10 @@
   "manifest_version": 2,
   "name": "__MSG_extName__",
   "description": "__MSG_extDescription__",
-  "version": "1.4.14",
+  "version": "1.4.15",
   "author": "Christian Eichert",
   "developer": {
-    "name": "Christian Eichert, Jesse Lujack, John Bieling"
+    "name": "Christian Eichert, John Bieling"
   },
   "default_locale": "en-US",
   "browser_specific_settings": {
