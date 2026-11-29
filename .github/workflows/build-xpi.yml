@@ -24,6 +24,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install test dependencies
+        run: npm ci
+
       - name: Check JavaScript
         run: npm run check
 

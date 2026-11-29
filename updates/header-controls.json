@@ -3,10 +3,10 @@
     "iOSNotes@siliconvenice.net": {
       "updates": [
         {
-          "version": "1.4.23",
-          "update_link": "https://github.com/ecxod/iOS-IMAP-Notes/releases/download/v1.4.23/thunderbird-ios-imap-notes-1.4.23.xpi",
-          "update_hash": "sha256:e688719fb4715ed250693c32db5883d582ea18be1d02df020f80109b9d477c1c",
-          "update_info_url": "https://github.com/ecxod/iOS-IMAP-Notes/releases/tag/v1.4.23",
+          "version": "1.4.24",
+          "update_link": "https://github.com/ecxod/iOS-IMAP-Notes/releases/download/v1.4.24/thunderbird-ios-imap-notes-1.4.24.xpi",
+          "update_hash": "sha256:241cdccacefe89aa6e3186d39f8e1e8fcb2f7ce4a70aa649be0585da5cb9136c",
+          "update_info_url": "https://github.com/ecxod/iOS-IMAP-Notes/releases/tag/v1.4.24",
           "applications": {
             "gecko": {
               "strict_min_version": "128.0",
