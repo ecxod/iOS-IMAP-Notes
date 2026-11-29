@@ -220,7 +220,7 @@ release must include the generated `.exe`, `.exe.blockmap` and `latest.yml` file
 
 ## Compatibility
 
-Version 1.4.26 targets Thunderbird 128 through 154. The upper limit reflects
+Version 1.4.27 targets Thunderbird 128 through 154. The upper limit reflects
 the versions supported by the previous header experiment; newer major versions
 need verification. Older releases remain available for Thunderbird 115 and
 earlier extension behavior.

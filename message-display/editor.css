@@ -53,6 +53,16 @@ body.ios-imap-notes-editing {
   font: inherit;
 }
 
+.ios-notes-format-group button.ios-notes-format-square {
+  box-sizing: border-box;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 #ios-notes-format-bold { font-weight: bold; }
 #ios-notes-format-italic { font-style: italic; }
 #ios-notes-format-underline { text-decoration: underline; }

@@ -119,6 +119,24 @@ test("grouped formatting toolbar applies commands and source view preserves imag
   dom.window.close();
 });
 
+test("single-symbol toolbar buttons are square without constraining text controls", async () => {
+  const { dom, window, document } = await openEditor();
+  const style = document.createElement("style");
+  style.textContent = await readFile(new URL("../message-display/editor.css", import.meta.url), "utf8");
+  document.head.append(style);
+  for (const id of ["undo", "redo", "bold", "italic", "underline", "strikeThrough", "image", "fullscreen"]) {
+    const button = document.getElementById(`ios-notes-format-${id}`);
+    assert.equal(button.classList.contains("ios-notes-format-square"), true);
+    const computed = window.getComputedStyle(button);
+    assert.equal(computed.width, "2rem");
+    assert.equal(computed.height, "2rem");
+    assert.equal(computed.boxSizing, "border-box");
+  }
+  assert.equal(document.getElementById("ios-notes-format-markdown").classList.contains("ios-notes-format-square"), false);
+  assert.equal(document.getElementById("ios-notes-format-block").classList.contains("ios-notes-format-square"), false);
+  dom.window.close();
+});
+
 test("MD is in the single toolbar and header save still saves formatted content", async () => {
   const { dom, document, surface, messages, listener } = await openEditor();
   const toolbar = document.getElementById("ios-notes-format-toolbar");

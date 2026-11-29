@@ -8,6 +8,10 @@
     toolbar.setAttribute("aria-label", text("formatToolbar", "Text formatting"));
     toolbar.contentEditable = "false";
     const controls = [];
+    const squareButtons = new Set([
+      "undo", "redo", "bold", "underline", "italic", "strikeThrough",
+      "outdent", "indent", "link", "image", "table", "insertHorizontalRule", "fullscreen",
+    ]);
     function group() {
       const element = document.createElement("span");
       element.className = "ios-notes-format-group";
@@ -18,6 +22,7 @@
       const element = document.createElement("button");
       element.type = "button";
       element.id = `ios-notes-format-${id}`;
+      if (squareButtons.has(id)) element.classList.add("ios-notes-format-square");
       element.textContent = glyph;
       element.title = label;
       element.setAttribute("aria-label", label);
