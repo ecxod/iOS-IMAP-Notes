@@ -52,7 +52,7 @@ var notesHeader = class extends ExtensionCommon.ExtensionAPI {
       const style = document.createElement("style");
       style.id = this.styleId;
       style.textContent = this.actionIds.map(id => `:root.${this.className} #${id}`).join(",\n") +
-        " { opacity: 0.5 !important; pointer-events: none !important; }";
+        " { display: none !important; }";
       document.head.append(style);
     }
     for (const id of this.actionIds) {
@@ -60,12 +60,13 @@ var notesHeader = class extends ExtensionCommon.ExtensionAPI {
       if (!button) continue;
       if (!states.has(button)) {
         const attrs = {};
-        for (const name of ["aria-disabled", "inert", "tabindex"]) {
+        for (const name of ["hidden", "aria-disabled", "inert", "tabindex"]) {
           attrs[name] = button.hasAttribute(name) ? button.getAttribute(name) : null;
         }
         states.set(button, attrs);
       }
       button.setAttribute("aria-disabled", "true");
+      button.setAttribute("hidden", "true");
       button.setAttribute("inert", "");
       button.setAttribute("tabindex", "-1");
     }

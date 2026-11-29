@@ -28,7 +28,7 @@ function createDocument() {
   };
 }
 
-test("notes disable header actions and restore exact prior states for mail and shutdown", async () => {
+test("notes hide header actions and restore exact prior states for mail and shutdown", async () => {
   const source = await readFile(new URL("../experiments/notesHeader/implementation.js", import.meta.url), "utf8");
   let invalidated = false;
   const context = vm.createContext({
@@ -43,24 +43,30 @@ test("notes disable header actions and restore exact prior states for mail and s
   const star = document.element("starMessageButton");
   reply.setAttribute("tabindex", "2");
   star.setAttribute("aria-disabled", "false");
+  star.setAttribute("hidden", "existing");
   const nativeTab = { mode: { name: "mail3PaneTab" }, chromeBrowser: { contentWindow: { messageBrowser: { contentWindow: { document } } } } };
   let closer;
   const api = experiment.getAPI({ extension: { tabManager: { get: () => ({ nativeTab }) } }, callOnClose: value => { closer = value; } }).notesHeader;
 
   assert.equal(api.setNoteMode(1, true), true);
   assert.equal(reply.getAttribute("aria-disabled"), "true");
+  assert.equal(reply.getAttribute("hidden"), "true");
   assert.equal(reply.getAttribute("inert"), "");
   assert.equal(reply.getAttribute("tabindex"), "-1");
   assert.equal(document.documentElement.classList.contains("ios-imap-notes-header-mode"), true);
+  assert.match(document.getElementById("ios-imap-notes-header-style").textContent, /display: none !important/);
   api.setNoteMode(1, true);
   api.setNoteMode(1, false);
   assert.equal(reply.getAttribute("tabindex"), "2");
   assert.equal(reply.hasAttribute("inert"), false);
+  assert.equal(reply.hasAttribute("hidden"), false);
   assert.equal(star.getAttribute("aria-disabled"), "false");
+  assert.equal(star.getAttribute("hidden"), "existing");
   assert.equal(document.getElementById("ios-imap-notes-header-style"), null);
   api.setNoteMode(1, true);
   closer.close();
   assert.equal(reply.hasAttribute("inert"), false);
+  assert.equal(reply.hasAttribute("hidden"), false);
   api.setNoteMode(1, true);
   experiment.onShutdown(false);
   assert.equal(reply.hasAttribute("inert"), false);

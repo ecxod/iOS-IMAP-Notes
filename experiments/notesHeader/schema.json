@@ -1,7 +1,7 @@
 [
   {
     "namespace": "notesHeader",
-    "description": "Disable irrelevant native message header actions for Apple notes.",
+    "description": "Hide irrelevant native message header actions for Apple notes.",
     "functions": [
       {
         "name": "setNoteMode",
