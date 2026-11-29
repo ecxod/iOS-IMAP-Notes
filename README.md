@@ -116,7 +116,7 @@ node scripts/create-attachment-note.mjs \
 Import the generated `.eml` unchanged into the IMAP Notes folder to test it on
 an Apple device.
 
-The editor's **Insert Markdown** action converts the entered Markdown to
+The editor's **MD** action converts the entered Markdown to
 formatted HTML at the cursor. It does not store a Markdown source or replace the
 whole note. Raw HTML is escaped and Markdown images are shown as text; use the
 image insertion tool for attachments. The bundled Marked parser and its source
@@ -220,7 +220,7 @@ release must include the generated `.exe`, `.exe.blockmap` and `latest.yml` file
 
 ## Compatibility
 
-Version 1.4.25 targets Thunderbird 128 through 154. The upper limit reflects
+Version 1.4.26 targets Thunderbird 128 through 154. The upper limit reflects
 the versions supported by the previous header experiment; newer major versions
 need verification. Older releases remain available for Thunderbird 115 and
 earlier extension behavior.

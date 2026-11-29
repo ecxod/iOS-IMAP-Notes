@@ -47,6 +47,8 @@
     }
 
     let g = group();
+    button(g, "markdown", text("markdownOpen", "Insert Markdown"), "MD", actions.markdown);
+    g = group();
     command(g, "undo", text("formatUndo", "Undo"), "↶");
     command(g, "redo", text("formatRedo", "Redo"), "↷");
     g = group();

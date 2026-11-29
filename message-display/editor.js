@@ -200,8 +200,6 @@
     }
     editorState.shell.dataset.busy = String(isBusy);
     editorState.surface.contentEditable = String(!isBusy);
-    editorState.saveButton.disabled = isBusy;
-    editorState.cancelButton.disabled = isBusy;
     editorState.addImage.disabled = isBusy;
     editorState.markdownButton.disabled = isBusy;
     for (const control of editorState.formatControls) control.disabled = isBusy || (!editorState.sourcePanel.hidden && control.id !== "ios-notes-format-source");
@@ -209,9 +207,8 @@
     editorState.imageHeight.disabled = isBusy || !editorState.selectedImage?.isConnected;
     editorState.imageScale.disabled = isBusy || !editorState.selectedImage?.isConnected;
     for (const button of editorState.imageButtons) button.disabled = isBusy || !editorState.selectedImage?.isConnected;
-    editorState.statusLabel.textContent = isBusy
-      ? getMessage("savingNote", "Saving note…")
-      : getMessage("editingNote", "Editing Apple note");
+    editorState.statusLabel.hidden = !isBusy;
+    editorState.statusLabel.textContent = isBusy ? getMessage("savingNote", "Saving note…") : "";
     editorState.error.textContent = error;
   }
 
@@ -507,26 +504,15 @@
     shell.id = "ios-imap-notes-editor-shell";
     shell.dataset.busy = "false";
 
-    const status = document.createElement("div");
-    status.id = "ios-imap-notes-editor-status";
-    status.contentEditable = "false";
-
     const statusLabel = document.createElement("span");
     statusLabel.id = "ios-imap-notes-editor-status-label";
-    statusLabel.textContent = getMessage("editingNote", "Editing Apple note");
+    statusLabel.hidden = true;
+    statusLabel.setAttribute("role", "status");
 
     const error = document.createElement("span");
     error.id = "ios-imap-notes-editor-error";
+    error.setAttribute("role", "alert");
 
-    const cancelButton = createButton(getMessage("cancel", "Cancel"), cancel);
-    const saveButton = createButton(getMessage("Save", "Save"), save);
-
-    const markdownButton = createButton(getMessage("markdownOpen", "Insert Markdown"), () => {
-      if (!editorState || !editorState.sourcePanel.hidden) return;
-      editorState.markdownPanel.hidden = false;
-      editorState.markdownInput.focus();
-    });
-    markdownButton.id = "ios-notes-markdown-open";
     const rotate = createButton(getMessage("imageRotate", "Rotate"), () => transformImage("rotate"));
     const resize = createButton(getMessage("imageResize", "Resize image"), () => transformImage("resize"));
     const stretch = createButton(getMessage("imageScale", "Scale"), () => transformImage("scale"));
@@ -566,16 +552,21 @@
     const imageButtons = [rotate, resize, stretch];
     imageButtons.forEach(button => { button.disabled = true; });
 
-    status.append(statusLabel, error, markdownButton, cancelButton, saveButton);
-
     const { toolbar: formatToolbar, controls: formatControls } = globalThis.iosNotesFormatToolbar.create(document, getMessage, runFormatting, {
+      markdown: () => {
+        if (!editorState || !editorState.sourcePanel.hidden) return;
+        editorState.markdownPanel.hidden = false;
+        editorState.markdownInput.focus();
+      },
       link: editLink,
       image: chooseImage,
       table: insertTable,
       source: () => { if (editorState?.sourcePanel.hidden) enterSourceView(); else applySourceView(); },
       fullscreen: toggleFullscreen,
     });
+    formatToolbar.append(statusLabel, error);
     const addImage = formatToolbar.querySelector("#ios-notes-format-image");
+    const markdownButton = formatToolbar.querySelector("#ios-notes-format-markdown");
 
     function panel(id) {
       const element = document.createElement("div");
@@ -663,7 +654,7 @@
     surface.spellcheck = true;
     surface.append(...(imageContent || displayedNodes));
 
-    shell.append(status, formatToolbar, linkPanel, tablePanel, markdownPanel, sourcePanel, surface, imagePanel);
+    shell.append(formatToolbar, linkPanel, tablePanel, markdownPanel, sourcePanel, surface, imagePanel);
     host.append(shell);
 
     editorState = {
@@ -674,8 +665,6 @@
       statusLabel,
       error,
       surface,
-      cancelButton,
-      saveButton,
       imageButtons,
       addImage,
       formatControls,

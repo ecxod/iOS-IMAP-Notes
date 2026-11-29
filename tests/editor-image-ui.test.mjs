@@ -17,6 +17,8 @@ async function openEditor() {
   };
   const commands = [];
   window.document.execCommand = (command, _ui, value) => { commands.push({ command, value }); return true; };
+  window.eval(await readFile(new URL("../message-display/vendor/marked.umd.js", import.meta.url), "utf8"));
+  window.eval(await readFile(new URL("../message-display/markdown.js", import.meta.url), "utf8"));
   window.eval(await readFile(new URL("../message-display/format-toolbar.js", import.meta.url), "utf8"));
   window.eval(await readFile(new URL("../message-display/editor.js", import.meta.url), "utf8"));
   const ids = ["first@mobilenotes.apple.com", "second@mobilenotes.apple.com"];
@@ -30,11 +32,11 @@ async function openEditor() {
   const document = window.document;
   const surface = document.getElementById("ios-imap-notes-editor-surface");
   Object.defineProperty(surface, "innerText", { get: () => surface.textContent });
-  return { dom, window, document, surface, messages, ids, commands };
+  return { dom, window, document, surface, messages, ids, commands, listener };
 }
 
 test("selected images open tools and Delete removes only the selected attachment", async () => {
-  const { dom, window, document, surface, messages, ids } = await openEditor();
+  const { dom, window, document, surface, messages, ids, listener } = await openEditor();
   const [image, otherImage] = surface.querySelectorAll("img");
   const panel = document.getElementById("ios-notes-image-panel");
   assert.equal(panel.hidden, true);
@@ -60,7 +62,7 @@ test("selected images open tools and Delete removes only the selected attachment
   surface.dispatchEvent(plainDelete);
   assert.equal(plainDelete.defaultPrevented, false);
 
-  document.querySelector("#ios-imap-notes-editor-status button:last-child").click();
+  listener({ command: "notes:save-request" });
   await new Promise(resolve => setImmediate(resolve));
   const saved = messages.find(message => message.command === "notes:save");
   assert.ok(saved);
@@ -70,7 +72,7 @@ test("selected images open tools and Delete removes only the selected attachment
 });
 
 test("grouped formatting toolbar applies commands and source view preserves image references", async () => {
-  const { dom, window, document, surface, messages, ids, commands } = await openEditor();
+  const { dom, window, document, surface, messages, ids, commands, listener } = await openEditor();
   const toolbar = document.getElementById("ios-notes-format-toolbar");
   assert.ok(toolbar.querySelectorAll(".ios-notes-format-group").length >= 7);
   const range = document.createRange();
@@ -109,11 +111,43 @@ test("grouped formatting toolbar applies commands and source view preserves imag
   assert.equal(document.getElementById("ios-notes-format-bold").disabled, false);
   assert.equal(surface.querySelectorAll("img").length, 2);
   assert.match(surface.textContent, /Updated/);
-  document.querySelector("#ios-imap-notes-editor-status button:last-child").click();
+  listener({ command: "notes:save-request" });
   await new Promise(resolve => setImmediate(resolve));
   const saved = messages.find(message => message.command === "notes:save");
   assert.ok(saved.bodyHtml.includes(`cid:${ids[0]}`));
   assert.ok(saved.bodyHtml.includes(`cid:${ids[1]}`));
+  dom.window.close();
+});
+
+test("MD is in the single toolbar and header save still saves formatted content", async () => {
+  const { dom, document, surface, messages, listener } = await openEditor();
+  const toolbar = document.getElementById("ios-notes-format-toolbar");
+  const markdown = document.getElementById("ios-notes-format-markdown");
+  assert.equal(markdown.textContent, "MD");
+  assert.equal(toolbar.contains(markdown), true);
+  assert.equal(markdown.getAttribute("aria-label"), "Insert Markdown");
+  assert.equal(document.getElementById("ios-imap-notes-editor-status"), null);
+  assert.equal([...toolbar.querySelectorAll("button")].some(button => ["Save", "Cancel"].includes(button.textContent)), false);
+  markdown.click();
+  const panel = document.getElementById("ios-notes-markdown-panel");
+  assert.equal(panel.hidden, false);
+  document.getElementById("ios-notes-markdown-input").value = "**Bold**";
+  document.getElementById("ios-notes-markdown-insert").click();
+  assert.equal(panel.hidden, true);
+  assert.equal(surface.querySelector("strong").textContent, "Bold");
+  listener({ command: "notes:save-request" });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(messages.find(message => message.command === "notes:save").bodyHtml, /<strong>Bold<\/strong>/);
+  dom.window.close();
+});
+
+test("Ctrl+S still saves without a separate editor save button", async () => {
+  const { dom, window, surface, messages } = await openEditor();
+  const event = new window.KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true, cancelable: true });
+  surface.dispatchEvent(event);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(event.defaultPrevented, true);
+  assert.ok(messages.some(message => message.command === "notes:save"));
   dom.window.close();
 });
 
